@@ -1,0 +1,26 @@
+name: terraform-validation 
+
+run-name: ${{ github.actor }} is running this workflow
+
+on:
+  pull_request:
+    branches: [ main ]
+
+jobs:
+      validate-terraform:
+        runs-on: ubuntu-latest
+    
+        steps:
+        - name: Checkout code
+          uses: actions/checkout@v2
+    
+        - name: Set up Terraform
+          uses: hashicorp/setup-terraform@v1
+          with:
+            terraform_version: '0.14.10'
+    
+        - name: Terraform init
+          run: terraform init
+    
+        - name: Terraform validate
+          run: terraform validate
