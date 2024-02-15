@@ -64,8 +64,11 @@ A Terraform workflow file (`terraform-validation.yml`) is included to run `terra
 
 ## References
 
-1. [Tf for each](https://developer.hashicorp.com/terraform/language/meta-arguments/for_each)
+1. [TF for each](https://developer.hashicorp.com/terraform/language/meta-arguments/for_each)
    - for each for multiple VPC's.
 
 2. [Default gateway route](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_route)
    - Default google gateway route.
+
+3. [GCP getting started](https://developer.hashicorp.com/terraform/tutorials/gcp-get-started)
+   - GCP getting started with TF.
