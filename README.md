@@ -1,4 +1,63 @@
-# tf-gcp-infra
-Terraform Repo for GCP
 
-test workflow
+# GCP Networking Infrastructure Setup with Terraform
+
+This repository contains Terraform configurations to set up networking infrastructure on Google Cloud Platform (GCP).
+
+## Prerequisites
+
+- [Google Cloud Platform](https://cloud.google.com/): Create an account.
+- [Terraform](https://www.terraform.io/downloads.html): Installing Terraform on  local machine.
+- [Google Cloud SDK (gcloud)](https://cloud.google.com/sdk/docs/install): Installing the Google Cloud SDK.
+
+## Set Up GCP Account
+
+1. Create a Google Cloud Platform account.
+2. Create a new GCP project.
+
+## Enable Compute Engine API
+
+Enable the Compute Engine API in your GCP project. This API is necessary for creating and running virtual machines on Google Cloud Platform.
+
+## Download and Install Terraform
+
+1. Download Terraform from the official website: [Terraform Downloads](https://www.terraform.io/downloads.html).
+2. Install Terraform following the instructions provided for the respective OS.
+
+## Install and Set Up gcloud CLI
+
+1. Download and install the [Google Cloud SDK](https://cloud.google.com/sdk/docs/install).
+2. Initialize the SDK using the following command:
+
+    ```bash
+    gcloud init
+    ```
+
+   Follow the prompts to authenticate and set up default project.
+
+## Create Terraform Configuration
+
+1. Write the Infrastructure as Code (IAC) configuration code in `main.tf`.
+2. Make the configuration dynamic by including `variables.tf` and `terraform.tfvars`.
+
+## Terraform Commands
+
+Run the following commands in the terminal:
+
+- `terraform init`: Initializes the Terraform configuration.
+- `terraform plan`: Displays the execution plan for the infrastructure.
+- `terraform apply`: Applies the changes to create the infrastructure.
+- `terraform destroy`: Destroys the infrastructure. **Note: cautious, as it permanently deletes resources.**
+
+## Terraform Workflow File
+
+A Terraform workflow file (`terraform-validation.yml`) is included to run `terraform init` and `terraform validate` on each pull request.
+
+## Check Status in GCP Console
+
+1. Check  [Google Cloud Console](https://console.cloud.google.com/).
+2. Navigate to the Networking section to view created VPC and subnets.
+
+## Notes
+
+- Ensure service account has the necessary permissions to create GCP resources.
+- Be cautious while destroying infrastructure, as it will permanently delete resources.
