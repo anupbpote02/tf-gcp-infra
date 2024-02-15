@@ -61,3 +61,11 @@ A Terraform workflow file (`terraform-validation.yml`) is included to run `terra
 
 - Ensure service account has the necessary permissions to create GCP resources.
 - Be cautious while destroying infrastructure, as it will permanently delete resources.
+
+## References
+
+1. [Tf for each](https://developer.hashicorp.com/terraform/language/meta-arguments/for_each)
+   - for each for multiple VPC's.
+
+2. [Default gateway route](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_route)
+   - Default google gateway route.
