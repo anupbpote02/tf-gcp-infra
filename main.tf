@@ -10,7 +10,7 @@ resource "google_compute_network" "vpc_network" {
   project                = each.value.project_id
   name                   = each.value.vpc_name
   auto_create_subnetworks = false
-  routing_mode           = "REGIONAL"
+  routing_mode           = var.routing_mode 
   delete_default_routes_on_create = true
 }
 
