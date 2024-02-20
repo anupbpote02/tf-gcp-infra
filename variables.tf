@@ -56,6 +56,13 @@ variable "region" {
   type        = string
 }
 
+variable "routing_mode" {
+  description = "Routing mode for the VPC"
+  type        = string
+  default     = "REGIONAL"  
+}
+
+
 
 
 variable "vpcs" {
