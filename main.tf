@@ -2,7 +2,7 @@ provider "google" {
   credentials = file(var.credentials_file)
   project     = var.project_id
   region      = var.region
-}
+
 
 # Multiple VPC's in the same state file logic
 resource "google_compute_network" "vpc_network" {
