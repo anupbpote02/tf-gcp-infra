@@ -56,13 +56,53 @@ variable "region" {
   type        = string
 }
 
+variable "zone" {
+  description = "Google Cloud zone"
+  type        = string
+}
+
+
 variable "routing_mode" {
   description = "Routing mode for the VPC"
   type        = string
   default     = "REGIONAL"  
 }
 
+variable "machine_type" {
+  description = "Machine type for the GCE instance"
+  type        = string
+  default     = "e2-medium"
+}
 
+variable "boot_disk_image" {
+  description = "Image for the boot disk of the GCE instance"
+  type        = string
+  default     = "webapp-image"
+}
+
+variable "boot_disk_type" {
+  description = "Type of the boot disk for the GCE instance"
+  type        = string
+  default     = "pd-balanced"
+}
+
+variable "boot_disk_size" {
+  description = "Size of the boot disk for the GCE instance (in GB)"
+  type        = number
+  default     = 100
+}
+
+variable "route_dest_range" {
+  description = "Destination IP range for the default route"
+  type        = string
+  default     = "0.0.0.0/0"
+}
+
+variable "route_next_hop_gateway" {
+  description = "Next hop gateway for the default route"
+  type        = string
+  default     = "default-internet-gateway"
+}
 
 
 variable "vpcs" {
@@ -75,6 +115,7 @@ variable "vpcs" {
     db_subnet_name        = string
     db_subnet_cidr        = string
     network_default_name  = string
+    instance_name_prefix  = string
   }))
 
 }
