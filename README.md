@@ -62,6 +62,14 @@ A Terraform workflow file (`terraform-validation.yml`) is included to run `terra
 - Ensure service account has the necessary permissions to create GCP resources.
 - Be cautious while destroying infrastructure, as it will permanently delete resources.
 
+# GCE Instance with Custom Web App Image
+
+This repository contains Terraform scripts to deploy a Google Compute Engine (GCE) instance with a custom web app image built using Packer. The instance is provisioned in the default VPC, specifically in the "webapp" subnet.
+
+To create the TF instance used the below references
+
+Run the same TF commands as mentioned above in the terminal and check the VPC and instance getting created on  GCP console
+
 ## References
 
 1. [TF for each](https://developer.hashicorp.com/terraform/language/meta-arguments/for_each)
@@ -72,3 +80,12 @@ A Terraform workflow file (`terraform-validation.yml`) is included to run `terra
 
 3. [GCP getting started](https://developer.hashicorp.com/terraform/tutorials/gcp-get-started)
    - GCP getting started with TF.
+
+4. [Tf Firewalls for compute](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_firewall)
+   - GCE firewalls with TF.
+
+5. [Tf GCE instance](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_instance)
+   - GCE instance with TF.
+
+6. [GCE OS](https://cloud.google.com/compute/docs/images/os-details)
+   - operating system in GCE.

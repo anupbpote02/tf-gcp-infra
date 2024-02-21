@@ -77,7 +77,7 @@ resource "google_compute_instance" "webapp_instance" {
     }
   }
 
-  tags = ["csye6225"]
+  tags = var.instance_tags
 }
 
 
@@ -89,15 +89,15 @@ resource "google_compute_firewall" "custom_port_firewall" {
   network = google_compute_network.vpc_network[each.key].self_link
 
   allow {
-    protocol = "tcp"
+    protocol = var.webapp_firewall_protocols[0]
    # application port
-    ports    = ["3000"]
+    ports    = var.webapp_firewall_ports
  
   }
 
-  source_ranges = ["0.0.0.0/0"]
+  source_ranges = var.webapp_firewall_source_ranges
   # Target instance tag
-  target_tags   = ["csye6225"]  
+  target_tags   = var.instance_tags  
   
 
 }
@@ -110,13 +110,13 @@ resource "google_compute_firewall" "deny-ssh" {
   network = google_compute_network.vpc_network[each.key].self_link
 
   deny {
-    protocol = "tcp"
-    ports    = ["22"]  # SSH port
+    protocol = var.ssh_firewall_protocols[0]
+    ports    = var.ssh_firewall_ports  # SSH port
   }
  # Deny traffic from the internet
-  source_ranges = ["0.0.0.0/0"]
+  source_ranges = var.ssh_firewall_source_ranges
   # Target instances tag  
-  target_tags   = ["csye6225"]  
+  target_tags   = var.instance_tags  
 }
 
 

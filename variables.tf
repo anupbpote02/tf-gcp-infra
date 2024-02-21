@@ -104,6 +104,52 @@ variable "route_next_hop_gateway" {
   default     = "default-internet-gateway"
 }
 
+variable "webapp_firewall_ports" {
+  description = "List of ports for the web application firewall rule"
+  type        = list(string)
+  default     = ["3000"]
+}
+
+variable "ssh_firewall_ports" {
+  description = "List of ports for the SSH firewall rule"
+  type        = list(string)
+  default     = ["22"]
+}
+
+
+variable "instance_tags" {
+  description = "List of tags for the Google Compute Engine instance"
+  type        = list(string)
+  default     = ["csye6225"]
+}
+
+variable "webapp_firewall_protocols" {
+  description = "List of protocols for the web application firewall rule"
+  type        = list(string)
+  default     = ["tcp"]
+}
+
+variable "webapp_firewall_source_ranges" {
+  description = "List of source IP ranges for the web application firewall rule"
+  type        = list(string)
+  default     = ["0.0.0.0/0"]
+}
+
+variable "ssh_firewall_protocols" {
+  description = "List of protocols for the SSH firewall rule"
+  type        = list(string)
+  default     = ["tcp"]
+}
+
+variable "ssh_firewall_source_ranges" {
+  description = "List of source IP ranges for the SSH firewall rule"
+  type        = list(string)
+  default     = ["0.0.0.0/0"]
+}
+
+
+
+
 
 variable "vpcs" {
   description = "Map of VPC configurations"
