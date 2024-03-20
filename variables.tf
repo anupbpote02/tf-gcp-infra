@@ -146,7 +146,7 @@ variable "db_instance_database_version" {
 variable "db_instance_tier" {
   type        = string
   description = "Tier for the Cloud SQL instance"
-  default     = "db-f1-micro"
+  default     = "db-n1-standard-1"
 }
 
 variable "db_instance_availability_type" {
@@ -177,6 +177,65 @@ variable "webapp_user_name" {
   type        = string
   description = "Name for the CloudSQL Database User"
   default     = "webapp"
+}
+
+# DNS and service account for log & mon
+
+variable "logging_sa_account_id" {
+  type        = string
+  description = "Account ID for the logging service account"
+}
+
+variable "logging_sa_display_name" {
+  type        = string
+  description = "Display name for the logging service account"
+}
+
+variable "logging_sa_description" {
+  type        = string
+  description = "Description for the logging service account"
+}
+
+variable "logging_admin_role" {
+  type        = string
+  description = "Role for logging admin"
+  default     = "roles/logging.admin"
+}
+
+variable "metric_writer_role" {
+  type        = string
+  description = "Role for monitoring metric writer"
+  default     = "roles/monitoring.metricWriter"
+}
+
+
+variable "service_account_scopes" {
+  type        = list(string)
+  description = "Scopes for the service account"
+  default     = ["logging-write", "monitoring-write"]
+}
+
+
+# DNS record type
+
+variable "managed_zone_name" {
+  type        = string
+  description = "Name of the DNS managed zone"
+}
+
+variable "dns_record_name" {
+  type        = string
+  description = "Name of the DNS record"
+}
+
+variable "dns_record_type" {
+  type        = string
+  description = "Type of the DNS record"
+}
+
+variable "dns_record_ttl" {
+  type        = number
+  description = "TTL for the DNS record"
 }
 
 
