@@ -144,7 +144,7 @@ resource "google_compute_firewall" "deny_ssh" {
   name    = var.deny_ssh_firewall_name
   network = google_compute_network.vpc_network.self_link
 
-  allow {
+  deny {
     protocol = var.ssh_firewall_protocols[0]
     ports    = var.ssh_firewall_ports
   }
