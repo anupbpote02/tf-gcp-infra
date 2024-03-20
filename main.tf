@@ -39,11 +39,44 @@ resource "google_compute_subnetwork" "db_subnet" {
 #   name     = var.vpc_name
 # }
 
+# Creating service account for log and monitoring
+resource "google_service_account" "logging_sa" {
+  account_id   =  var.logging_sa_account_id
+  display_name =  var.logging_sa_display_name
+  description  =  var.logging_sa_description
+  project      = var.project_id
+}
+
+# Binding Logging Admin role to the service account
+resource "google_project_iam_binding" "logging_admin_binding" {
+  project = var.project_id
+  role    = var.logging_admin_role
+
+
+  members = [
+    "serviceAccount:${google_service_account.logging_sa.email}",
+  ]
+}
+
+# Binding Monitoring Metric Writer role to the service account
+resource "google_project_iam_binding" "metric_writer_binding" {
+  project = var.project_id
+  role    = var.metric_writer_role
+
+  members = [
+    "serviceAccount:${google_service_account.logging_sa.email}",
+  ]
+}
+
+
+
+
 # Compute engine instance
 resource "google_compute_instance" "webapp_instance" {
   name         = var.vpcs["csye-vpcc-test"].instance_name_prefix
   machine_type = var.machine_type
   zone         = var.zone
+  allow_stopping_for_update  = true
 
   boot_disk {
     initialize_params {
@@ -61,6 +94,12 @@ resource "google_compute_instance" "webapp_instance" {
     }
   }
 
+    service_account {
+    email  = google_service_account.logging_sa.email
+    scopes = var.service_account_scopes 
+    
+  }
+
   tags = var.instance_tags
 
   metadata_startup_script =  <<-SCRIPT
@@ -69,7 +108,7 @@ resource "google_compute_instance" "webapp_instance" {
     # Get into the folder of webapp
     # # Step 0: Get into the folder of webapp
     echo "Step 0: Get into the folder of webapp"
-    cd /opt/webapp-main/ 
+    cd /opt/webapp-main/
 
 
     # Get CloudSQL instance connection details from metadata server
@@ -105,7 +144,7 @@ resource "google_compute_firewall" "deny_ssh" {
   name    = var.deny_ssh_firewall_name
   network = google_compute_network.vpc_network.self_link
 
-  deny {
+  allow {
     protocol = var.ssh_firewall_protocols[0]
     ports    = var.ssh_firewall_ports
   }
@@ -178,7 +217,7 @@ resource "google_sql_database" "webapp_database" {
 
 # Randomly generated password for CloudSQL User
 resource "random_password" "webapp_db_password" {
-  length  = 8
+  length  = 6
   special = true
   lower   = true
 }
@@ -191,6 +230,29 @@ resource "google_sql_user" "webapp_user" {
 }
 
 
+
+# Define DNS Managed Zone
+# Retrieve information about the existing managed zone
+data "google_dns_managed_zone" "existing_my_zone" {
+  name = var.managed_zone_name
+}
+
+# Retrieve Compute Engine instance information
+# data "google_compute_instance" "webapp_instance" {
+#   name  = var.vpcs["csye-vpcc-test"].instance_name_prefix
+#   zone  = var.zone
+# }
+
+# Define DNS Record and map A record
+resource "google_dns_record_set" "recordmap" {
+  name         = var.dns_record_name
+  type         = var.dns_record_type
+  ttl          = var.dns_record_ttl
+  managed_zone = data.google_dns_managed_zone.existing_my_zone.name
+  depends_on   = [google_compute_instance.webapp_instance]
+
+  rrdatas = [google_compute_instance.webapp_instance.network_interface[0].access_config[0].nat_ip]
+}
 
 
 
