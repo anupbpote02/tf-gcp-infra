@@ -70,6 +70,13 @@ To create the TF instance used the below references
 
 Run the same TF commands as mentioned above in the terminal and check the VPC and instance getting created on  GCP console
 
+# DNS and loggging
+
+1. Updated Cloud DNS zone using Terraform to add or update A record pointing to my VM instance.
+2. Created a Service Account for the Virtual Machine and attached to the compute instance.
+3. Bound the Logging Admin and Monitoring Metric Writer roles to the Service Account.
+
+
 ## References
 
 1. [TF for each](https://developer.hashicorp.com/terraform/language/meta-arguments/for_each)
@@ -89,3 +96,14 @@ Run the same TF commands as mentioned above in the terminal and check the VPC an
 
 6. [GCE OS](https://cloud.google.com/compute/docs/images/os-details)
    - operating system in GCE.
+
+7. [Service account in GCP](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/google_service_account)
+   - Service account in GCP.
+
+8. [Roles binding to SA in GCP](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/google_project_iam#google_project_iam_binding)
+   - Roles binding in GCP.
+
+
+
+
+   
