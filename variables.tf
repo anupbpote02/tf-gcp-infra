@@ -208,11 +208,17 @@ variable "metric_writer_role" {
   default     = "roles/monitoring.metricWriter"
 }
 
+variable "pubsub_role" {
+  type        = string
+  description = "Role for pubsub admin"
+  default     = "roles/pubsub.publisher"
+}
+
 
 variable "service_account_scopes" {
   type        = list(string)
   description = "Scopes for the service account"
-  default     = ["logging-write", "monitoring-write"]
+  default     = ["logging-write", "monitoring-write", "pubsub"]
 }
 
 
@@ -238,6 +244,152 @@ variable "dns_record_ttl" {
   description = "TTL for the DNS record"
 }
 
+
+
+# cloud func
+variable "vpc_access_connector_name" {
+  type        = string
+  description = "Name of the VPC access connector"
+  default     = "cf-connector-dum"
+}
+
+variable "vpc_access_connector_ip_cidr_range" {
+  type        = string
+  description = "IP CIDR range for the VPC access connector"
+  default     = "10.8.0.0/28"
+}
+
+
+variable "cloud_function_service_account_id" {
+  type        = string
+  description = "Account ID for the Cloud Function service account"
+  default     = "cloud-function-sa-v22"
+}
+
+variable "cloud_function_service_account_display_name" {
+  type        = string
+  description = "Display name for the Cloud Function service account"
+  default     = "Cloud Function Service Account"
+}
+
+variable "cloud_function_invoker_role" {
+  type        = string
+  description = "Role for Cloud Function invoker"
+  default     = "roles/cloudfunctions.invoker"
+}
+
+
+
+
+
+variable "cloud_run_invoker_role" {
+  type        = string
+  description = "Role for Cloud Run invoker"
+  default     = "roles/run.invoker"
+}
+
+variable "vpc_access_user_role" {
+  type        = string
+  description = "Role for VPC access user"
+  default     = "roles/vpcaccess.user"
+}
+
+variable "pubsub_topic_name" {
+  type        = string
+  description = "Name of the Cloud Pub/Sub topic"
+  default     = "verify6"
+}
+
+variable "pubsub_subscription_name" {
+  type        = string
+  description = "Name of the Cloud Pub/Sub subscription"
+  default     = "dummy-subscription-v22"
+}
+
+variable "pubsub_subscription_ack_deadline_seconds" {
+  type        = number
+  description = "Acknowledgment deadline for the Cloud Pub/Sub subscription"
+  default     = 10
+}
+
+
+
+
+variable "pubsub_message_retention_duration" {
+  type        = string
+  description = "Duration for retaining messages in the Cloud Pub/Sub topic"
+  default     = "604800s"  
+}
+
+
+
+variable "function_bucket_name" {
+  type        = string
+  description = "Name of the Google Storage bucket containing the function ZIP file"
+  default     = "verify-bucket6"  
+}
+
+variable "function_zip_name" {
+  type        = string
+  description = "Name of the ZIP file containing the function source code"
+  default     = "function-source.zip"  
+}
+
+
+
+
+
+variable "cloud_function_name" {
+  type        = string
+  description = "Name of the Cloud Function"
+  default     = "dummy-tf-v22"  
+}
+
+variable "cloud_function_description" {
+  type        = string
+  description = "Description of the Cloud Function"
+  default     = "A Cloud Function triggered by Pub/Sub"  
+}
+
+variable "cloud_function_runtime" {
+  type        = string
+  description = "Runtime for the Cloud Function"
+  default     = "nodejs20"  # Default runtime
+}
+
+variable "cloud_function_entry_point" {
+  type        = string
+  description = "Entry point for the Cloud Function"
+  default     = "funcemail"  
+}
+
+
+
+
+variable "cloud_function_trigger_region" {
+  type        = string
+  description = "Region where the Cloud Function is triggered"
+  default     = "us-east1"  
+}
+
+variable "cloud_function_event_type" {
+  type        = string
+  description = "Event type for triggering the Cloud Function"
+  default     = "google.cloud.pubsub.topic.v1.messagePublished"  
+}
+
+variable "cloud_function_retry_policy" {
+  type        = string
+  description = "Retry policy for the Cloud Function"
+  default     = "RETRY_POLICY_RETRY"  
+}
+
+
+variable "cloud_function_mailgun_api_key" {
+  type        = string
+  description = "Mailgun API key for the Cloud Function environment"
+  default     = "a2e63c20ea328739a107e2be4f0a8b10-309b0ef4-31a65dab"  
+}
 
 variable "vpcs" {
   type        = map(object({

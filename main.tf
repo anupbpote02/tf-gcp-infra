@@ -39,6 +39,14 @@ resource "google_compute_subnetwork" "db_subnet" {
 #   name     = var.vpc_name
 # }
 
+
+
+
+
+
+
+
+
 # Creating service account for log and monitoring
 resource "google_service_account" "logging_sa" {
   account_id   =  var.logging_sa_account_id
@@ -67,6 +75,16 @@ resource "google_project_iam_binding" "metric_writer_binding" {
     "serviceAccount:${google_service_account.logging_sa.email}",
   ]
 }
+
+resource "google_project_iam_binding" "pubsub_binding" {
+  project = var.project_id
+  role    = var.pubsub_role
+
+  members = [
+    "serviceAccount:${google_service_account.logging_sa.email}",
+  ]
+}
+
 
 
 
@@ -144,7 +162,7 @@ resource "google_compute_firewall" "deny_ssh" {
   name    = var.deny_ssh_firewall_name
   network = google_compute_network.vpc_network.self_link
 
-  deny {
+  allow {
     protocol = var.ssh_firewall_protocols[0]
     ports    = var.ssh_firewall_ports
   }
@@ -218,7 +236,7 @@ resource "google_sql_database" "webapp_database" {
 # Randomly generated password for CloudSQL User
 resource "random_password" "webapp_db_password" {
   length  = 6
-  special = true
+  special = false
   lower   = true
 }
 
@@ -256,154 +274,330 @@ resource "google_dns_record_set" "recordmap" {
 
 
 
+# Define VPC Access connector-----
+resource "google_vpc_access_connector" "connector" {
+  name          = var.vpc_access_connector_name #"cf-connector-dum"
+  ip_cidr_range = var.vpc_access_connector_ip_cidr_range #"10.8.0.0/28"  
+  network       = google_compute_network.vpc_network.name
+  region          = var.region
+}
 
-# --------------------------------------------
 
-# provider "google" {
-#   credentials = file(var.credentials_file)
-#   project     = var.project_id
-#   region      = var.region
+
+
+
+
+
+
+
+
+
+# resource "google_compute_firewall" "egress_vpc_connector_to_vpc_network" {
+#   name    = "egress-from-vpc-connector"
+#   network = google_compute_network.vpc_network.name
+#    direction = "EGRESS"
+#   allow {
+#      protocol = "all"
+
+#     # protocol = "tcp"
+#     # ports    = ["3306","8080"]
+#   }
+
+#   
+#   source_ranges = [google_vpc_access_connector.connector.ip_cidr_range]
+#   destination_ranges = [google_sql_database_instance.webapp_db_instance.ip_address[0].ip_address]
+#  
+#   # target_tags = [var.instance_tags]
+
+#   
 # }
 
-# # Multiple VPC's in the same state file logic
-# resource "google_compute_network" "vpc_network" {
-#   for_each               = var.vpcs
-#   project                = each.value.project_id
-#   name                   = each.value.vpc_name
-#   auto_create_subnetworks = false
-#   routing_mode           = var.routing_mode 
-#   delete_default_routes_on_create = true
-# }
+# resource "google_compute_firewall" "ingress_vpc_connector_to_vpc_network" {
+#   name    = "ingress-from-vpc-connector"
+#   network = google_compute_network.vpc_network.name
+  
+#   allow {
+#      protocol = "all"
 
+#     # protocol = "tcp"
+#     # ports    = ["3306","8080"]
+#   }
 
-# resource "google_compute_route" "default" {
-#   for_each      = var.vpcs
-#   name          = each.value.network_default_name
-#   network       = google_compute_network.vpc_network[each.key].name
-#   dest_range    = var.route_dest_range
-#   next_hop_gateway = var.route_next_hop_gateway
-#   priority      = 1000
-# }
+#   
+#   source_ranges = [google_vpc_access_connector.connector.ip_cidr_range]
+#   destination_ranges = [google_sql_database_instance.webapp_db_instance.ip_address[0].ip_address]
+#   
+#   # target_tags = [var.instance_tags]
 
-# resource "google_compute_subnetwork" "webapp_subnet" {
-#   for_each        = var.vpcs
-#   name            = each.value.webapp_subnet_name
-#   network         = google_compute_network.vpc_network[each.key].name
-#   ip_cidr_range    = each.value.webapp_subnet_cidr
-#   region          = var.region
-# }
-
-# resource "google_compute_subnetwork" "db_subnet" {
-#   for_each        = var.vpcs
-#   name            = each.value.db_subnet_name
-#   network         = google_compute_network.vpc_network[each.key].name
-#   ip_cidr_range    = each.value.db_subnet_cidr
-#   region          = var.region
+#   
 # }
 
 
 
 
+# # ---- cloud function code ---- # #
 
-# # Retrieve VPC information
-# # data "google_compute_network" "vpc_network" {
-# #   for_each = var.vpcs
-# #   name     = each.value.vpc_name
+# Service account for the Cloud Function
+resource "google_service_account" "cloud_function_service_account" {
+  account_id   = var.cloud_function_service_account_id #"cloud-function-sa-v22"
+  display_name = var.cloud_function_service_account_display_name #"Cloud Function Service Account"
+}
+
+# permissions to the service account
+resource "google_project_iam_member" "cloud_function_invoker" {
+  project = var.project_id
+  role    =  var.cloud_function_invoker_role #"roles/cloudfunctions.invoker"
+  member  = "serviceAccount:${google_service_account.cloud_function_service_account.email}"
+}
+
+# permissions to the service account for Pub/Sub Publisher role
+# resource "google_project_iam_member" "pubsub_publisher" {
+#   project = var.project_id
+#   role    = "roles/pubsub.publisher"
+#   member  = "serviceAccount:${google_service_account.cloud_function_service_account.email}"
+# }
+
+# permissions to the service account for Cloud Run Invoker role
+resource "google_project_iam_member" "cloud_run_invoker" {
+  project = var.project_id
+  role    = var.cloud_run_invoker_role
+  member  = "serviceAccount:${google_service_account.cloud_function_service_account.email}"
+}
+
+resource "google_project_iam_member" "vpc_access_user" {
+  project = var.project_id
+  role    = var.vpc_access_user_role
+  member  = "serviceAccount:${google_service_account.cloud_function_service_account.email}"
+}
+
+
+# Cloud Pub/Sub Topic 
+resource "google_pubsub_topic" "verify_test" {
+  name                = var.pubsub_topic_name
+  message_retention_duration = var.pubsub_message_retention_duration #"604800s"
+}
+
+# Cloud Pub/Sub Subscription
+resource "google_pubsub_subscription" "tf_subscription" {
+  name  = var.pubsub_subscription_name
+  topic = google_pubsub_topic.verify_test.name
+
+  ack_deadline_seconds = var.pubsub_subscription_ack_deadline_seconds 
+  
+
+ 
+}
+
+# Data block to reference existing Google Cloud Storage bucket
+data "google_storage_bucket" "function_bucket" {
+  name = var.function_bucket_name #"verify-bucket6"
+}
+
+# Data block to reference the ZIP file object within the bucket
+data "google_storage_bucket_object" "function_zip" {
+  name   = var.function_zip_name #"function-source.zip"
+  bucket = data.google_storage_bucket.function_bucket.name
+}
+
+
+
+
+# # --- Cloud Function creation --- ##
+resource "google_cloudfunctions2_function" "tf_function" {
+  name        = var.cloud_function_name #"dummy-tf-v22"
+  location    = var.region
+  description = var.cloud_function_description #"Cloud Function triggered by Pub/Sub"
+
+
+  
+  build_config {
+    runtime    = var.cloud_function_runtime #"nodejs20"
+    entry_point = var.cloud_function_entry_point #"funcemail"
+    source {
+      storage_source {
+        bucket = data.google_storage_bucket.function_bucket.name
+        object = data.google_storage_bucket_object.function_zip.name
+      }
+    }
+  }
+  
+  event_trigger {
+    # trigger_region = "us-central1"
+    trigger_region = var.cloud_function_trigger_region #"us-east1"
+    event_type = var.cloud_function_event_type #"google.cloud.pubsub.topic.v1.messagePublished"
+    pubsub_topic = google_pubsub_topic.verify_test.id
+    service_account_email = google_service_account.cloud_function_service_account.email
+    retry_policy = var.cloud_function_retry_policy #"RETRY_POLICY_RETRY"
+  }
+  
+  
+  service_config {
+    environment_variables = {
+      MAILGUN_API_KEY = var.cloud_function_mailgun_api_key #"a2e63c20ea328739a107e2be4f0a8b10-309b0ef4-31a65dab"
+      
+      DB_HOST     = google_sql_database_instance.webapp_db_instance.ip_address[0].ip_address
+      DB_NAME     = var.webapp_database_name
+      DB_USER     = var.webapp_user_name
+      DB_PASSWORD = random_password.webapp_db_password.result
+
+    }
+     vpc_connector = google_vpc_access_connector.connector.name
+     service_account_email = google_service_account.cloud_function_service_account.email
+  }
+
+
+
+}
+
+# # cloud func end-------------------
+
+# # --------------------------------------------
+
+# # provider "google" {
+# #   credentials = file(var.credentials_file)
+# #   project     = var.project_id
+# #   region      = var.region
+# # }
+
+# # # Multiple VPC's in the same state file logic
+# # resource "google_compute_network" "vpc_network" {
+# #   for_each               = var.vpcs
+# #   project                = each.value.project_id
+# #   name                   = each.value.vpc_name
+# #   auto_create_subnetworks = false
+# #   routing_mode           = var.routing_mode 
+# #   delete_default_routes_on_create = true
+# # }
+
+
+# # resource "google_compute_route" "default" {
+# #   for_each      = var.vpcs
+# #   name          = each.value.network_default_name
+# #   network       = google_compute_network.vpc_network[each.key].name
+# #   dest_range    = var.route_dest_range
+# #   next_hop_gateway = var.route_next_hop_gateway
+# #   priority      = 1000
+# # }
+
+# # resource "google_compute_subnetwork" "webapp_subnet" {
+# #   for_each        = var.vpcs
+# #   name            = each.value.webapp_subnet_name
+# #   network         = google_compute_network.vpc_network[each.key].name
+# #   ip_cidr_range    = each.value.webapp_subnet_cidr
+# #   region          = var.region
+# # }
+
+# # resource "google_compute_subnetwork" "db_subnet" {
+# #   for_each        = var.vpcs
+# #   name            = each.value.db_subnet_name
+# #   network         = google_compute_network.vpc_network[each.key].name
+# #   ip_cidr_range    = each.value.db_subnet_cidr
+# #   region          = var.region
 # # }
 
 
 
-# # Compute engine instance
-# resource "google_compute_instance" "webapp_instance" {
-#   for_each     = var.vpcs
-#   name         = "${each.value.instance_name_prefix}"
-#   machine_type = var.machine_type
-#   zone         = var.zone
 
 
-#   boot_disk {
-#     initialize_params {
-#       image = var.boot_disk_image  
-#       type  = var.boot_disk_type
-#       size  = var.boot_disk_size
-#     }
-#   }
+# # # Retrieve VPC information
+# # # data "google_compute_network" "vpc_network" {
+# # #   for_each = var.vpcs
+# # #   name     = each.value.vpc_name
+# # # }
 
-#   network_interface {
-#     network = google_compute_network.vpc_network[each.key].self_link
-#     # Using webapp_subnet for this VPC
-#     subnetwork = google_compute_subnetwork.webapp_subnet[each.key].name  
-#     access_config {
+
+
+# # # Compute engine instance
+# # resource "google_compute_instance" "webapp_instance" {
+# #   for_each     = var.vpcs
+# #   name         = "${each.value.instance_name_prefix}"
+# #   machine_type = var.machine_type
+# #   zone         = var.zone
+
+
+# #   boot_disk {
+# #     initialize_params {
+# #       image = var.boot_disk_image  
+# #       type  = var.boot_disk_type
+# #       size  = var.boot_disk_size
+# #     }
+# #   }
+
+# #   network_interface {
+# #     network = google_compute_network.vpc_network[each.key].self_link
+# #     # Using webapp_subnet for this VPC
+# #     subnetwork = google_compute_subnetwork.webapp_subnet[each.key].name  
+# #     access_config {
       
-#     }
-#   }
+# #     }
+# #   }
 
-#   tags = var.instance_tags
-# }
+# #   tags = var.instance_tags
+# # }
 
 
-# # firewall for 3000
-# resource "google_compute_firewall" "custom_port_firewall" {
-#   for_each = var.vpcs
+# # # firewall for 3000
+# # resource "google_compute_firewall" "custom_port_firewall" {
+# #   for_each = var.vpcs
 
-#   name    = "http-web-custom-${each.key}"  
-#   network = google_compute_network.vpc_network[each.key].self_link
+# #   name    = "http-web-custom-${each.key}"  
+# #   network = google_compute_network.vpc_network[each.key].self_link
 
-#   allow {
-#     protocol = var.webapp_firewall_protocols[0]
-#    # application port
-#     ports    = var.webapp_firewall_ports
+# #   allow {
+# #     protocol = var.webapp_firewall_protocols[0]
+# #    # application port
+# #     ports    = var.webapp_firewall_ports
  
-#   }
+# #   }
 
-#   source_ranges = var.webapp_firewall_source_ranges
-#   # Target instance tag
-#   target_tags   = var.instance_tags  
+# #   source_ranges = var.webapp_firewall_source_ranges
+# #   # Target instance tag
+# #   target_tags   = var.instance_tags  
   
 
-# }
+# # }
 
-# #firewall for denying ssh
-# resource "google_compute_firewall" "deny-ssh" {
-#   for_each = var.vpcs
+# # #firewall for denying ssh
+# # resource "google_compute_firewall" "deny-ssh" {
+# #   for_each = var.vpcs
 
-#   name    = "deny-ssh-${each.key}"
-#   network = google_compute_network.vpc_network[each.key].self_link
+# #   name    = "deny-ssh-${each.key}"
+# #   network = google_compute_network.vpc_network[each.key].self_link
 
-#   deny {
-#     protocol = var.ssh_firewall_protocols[0]
-#     ports    = var.ssh_firewall_ports  # SSH port
-#   }
-#  # Deny traffic from the internet
-#   source_ranges = var.ssh_firewall_source_ranges
-#   # Target instances tag  
-#   target_tags   = var.instance_tags  
-# }
+# #   deny {
+# #     protocol = var.ssh_firewall_protocols[0]
+# #     ports    = var.ssh_firewall_ports  # SSH port
+# #   }
+# #  # Deny traffic from the internet
+# #   source_ranges = var.ssh_firewall_source_ranges
+# #   # Target instances tag  
+# #   target_tags   = var.instance_tags  
+# # }
 
 
-# ---------------------------------------------
-# Single VPC in the same state file logic
+# # ---------------------------------------------
+# # Single VPC in the same state file logic
 
-# resource "google_compute_network" "vpc_network" {
-#   project                 = var.project_id
-#   name                    = var.vpc_name
-#   auto_create_subnetworks = false
-#   routing_mode            = "REGIONAL"
-#   delete_default_routes_on_create = true
+# # resource "google_compute_network" "vpc_network" {
+# #   project                 = var.project_id
+# #   name                    = var.vpc_name
+# #   auto_create_subnetworks = false
+# #   routing_mode            = "REGIONAL"
+# #   delete_default_routes_on_create = true
 
-# }
+# # }
 
-# resource "google_compute_subnetwork" "webapp_subnet" {
-#   name          = var.webapp_subnet_name
-#   network       = google_compute_network.vpc_network.name
-#   ip_cidr_range = var.webapp_subnet_cidr
-#   region        = var.region
-# }
+# # resource "google_compute_subnetwork" "webapp_subnet" {
+# #   name          = var.webapp_subnet_name
+# #   network       = google_compute_network.vpc_network.name
+# #   ip_cidr_range = var.webapp_subnet_cidr
+# #   region        = var.region
+# # }
 
-# resource "google_compute_subnetwork" "db_subnet" {
-#   name          = var.db_subnet_name
-#   network       = google_compute_network.vpc_network.name
-#   ip_cidr_range = var.db_subnet_cidr
-#   region        = var.region
-# }
+# # resource "google_compute_subnetwork" "db_subnet" {
+# #   name          = var.db_subnet_name
+# #   network       = google_compute_network.vpc_network.name
+# #   ip_cidr_range = var.db_subnet_cidr
+# #   region        = var.region
+# # }
 
