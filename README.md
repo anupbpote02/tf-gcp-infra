@@ -77,6 +77,12 @@ Run the same TF commands as mentioned above in the terminal and check the VPC an
 3. Bound the Logging Admin and Monitoring Metric Writer roles to the Service Account.
 
 
+# Terraform pubsub, cloud functions and subscription setup:
+- `google_pubsub_topic`: Creates a Pub/Sub topic named "verify_email" for email verification.
+- `google_pubsub_subscription`: Sets up a subscription for the Pub/Sub topic .
+- `google_cloudfunctions_function`: Deploys a Cloud Function to handle email verification and tracking of sent emails.
+- IAM policies, service account for Cloud Functions, Pub/Sub Subscription, and Pub/Sub Topic
+
 ## References
 
 1. [TF for each](https://developer.hashicorp.com/terraform/language/meta-arguments/for_each)
@@ -105,5 +111,11 @@ Run the same TF commands as mentioned above in the terminal and check the VPC an
 
 
 
+9. [google_pubsub_topic](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/pubsub_topic)
+   - Creates a Pub/Sub topic named "verify_email" for email verification.
+10. [google_pubsub_subscription](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/pubsub_subscription)
+    - Sets up a subscription for the Pub/Sub topic.
+11. [google_cloudfunctions_function](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/cloudfunctions_function)
+    - Deploys a Cloud Function to handle email verification and tracking of sent emails.
 
    
