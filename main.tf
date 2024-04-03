@@ -2,18 +2,18 @@
 #   experiments = [module_variable_optional_attrs]
 # }
 
-terraform {
-  required_version = "1.7.3"
+# terraform {
+#   required_version = "1.7.3"
 
-  required_providers {
-    google = {
-      source  = "hashicorp/google"
-      version = ">= 3.50"
-    }
-  }
+#   required_providers {
+#     google = {
+#       source  = "hashicorp/google"
+#       version = ">= 3.50"
+#     }
+#   }
 
-  # experiments = [module_variable_optional_attrs]
-}
+#   # experiments = [module_variable_optional_attrs]
+# }
 
 
 
@@ -622,7 +622,7 @@ resource "google_compute_region_autoscaler" "inst_server_autoscaler" {
 
 module "gce-lb-http" {
   source  = "GoogleCloudPlatform/lb-http/google"
-  version = "~> 9.0"
+  version = ">= 9.0"
 
   project     = var.project_id
   name        = var.lb_http_name #"dummy-http-lb"
