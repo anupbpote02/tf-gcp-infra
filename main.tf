@@ -648,7 +648,6 @@ module "gce-lb-http" {
     default = {
       port        = 3000
       protocol    = "HTTP"
-      http_port   = 80
       port_name   = "appport"
       timeout_sec = 10
       enable_cdn  = false
@@ -679,6 +678,7 @@ module "gce-lb-http" {
   }
   ssl                             = var.lb_http_ssl
   http_forward                    = var.lb_http_http_forward
+  https_redirect                  = false
   managed_ssl_certificate_domains = var.lb_http_managed_ssl_certificate_domains
 }
 
