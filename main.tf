@@ -1,3 +1,8 @@
+terraform {
+  experiments = [module_variable_optional_attrs]
+}
+
+
 provider "google" {
   credentials = file(var.credentials_file)
   project     = var.project_id
