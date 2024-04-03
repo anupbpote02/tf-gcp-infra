@@ -497,10 +497,10 @@ data "google_compute_image" "webapp_image" {
 # regional autoscaler
 
 resource "google_compute_region_instance_template" "instance_template" {
-  name                 = var.instance_template_name #"instance-template-6"
+  name                 = var.instance_template_name        #"instance-template-6"
   description          = var.instance_template_description #"Custom instance template for webapp"
-  region               = var.instance_region #"us-east1"
-  instance_description = var.instance_description#"instances created by instance template"
+  region               = var.instance_region               #"us-east1"
+  instance_description = var.instance_description          #"instances created by instance template"
 
   machine_type = var.machine_type #"e2-medium"
   # can_ip_forward = false
@@ -562,23 +562,23 @@ resource "google_compute_region_instance_template" "instance_template" {
 
 
 resource "google_compute_region_health_check" "region_health" {
-  name                = var.region_health_name #"region-health-check"
-  check_interval_sec  = var.check_interval_sec #5
-  timeout_sec         = var.timeout_sec #5
-  healthy_threshold   = var.healthy_threshold #2
+  name                = var.region_health_name  #"region-health-check"
+  check_interval_sec  = var.check_interval_sec  #5
+  timeout_sec         = var.timeout_sec         #5
+  healthy_threshold   = var.healthy_threshold   #2
   unhealthy_threshold = var.unhealthy_threshold #2
-  region              = var.rh_region #"us-east1"
+  region              = var.rh_region           #"us-east1"
   http_health_check {
     request_path = var.http_request_path #"/healthz"
-    port         = var.http_port #3000
+    port         = var.http_port         #3000
   }
 }
 
 resource "google_compute_region_instance_group_manager" "inst_server" {
   name = var.instance_group_manager_name #"instance-group-611" # Adjusted name as per your requirement
 
-  base_instance_name        = var.base_instance_name #"app"
-  region                    = var.igm_region #"us-east1"
+  base_instance_name        = var.base_instance_name        #"app"
+  region                    = var.igm_region                #"us-east1"
   distribution_policy_zones = var.distribution_policy_zones #["us-east1-d", "us-east1-b", "us-east1-c"] # Multi-zone setup
 
   version {
@@ -602,13 +602,13 @@ resource "google_compute_region_instance_group_manager" "inst_server" {
 }
 
 resource "google_compute_region_autoscaler" "inst_server_autoscaler" {
-  name   = var.autoscaler_name #"app-server-autoscaler"
+  name   = var.autoscaler_name   #"app-server-autoscaler"
   region = var.autoscaler_region #"us-east1"
   target = google_compute_region_instance_group_manager.inst_server.id
 
   autoscaling_policy {
-    max_replicas    = var.autoscaling_max_replicas #3
-    min_replicas    = var.autoscaling_min_replicas #1
+    max_replicas    = var.autoscaling_max_replicas    #3
+    min_replicas    = var.autoscaling_min_replicas    #1
     cooldown_period = var.autoscaling_cooldown_period #60
 
     cpu_utilization {
@@ -625,33 +625,16 @@ module "gce-lb-http" {
   version = ">= 9.0"
 
   project     = var.project_id
-  name        = var.lb_http_name #"dummy-http-lb"
-  target_tags = var.lb_http_target_tags #["csye6225"]
+  name        = var.lb_http_name
+  target_tags = var.lb_http_target_tags
 
   depends_on = [
     google_compute_region_instance_group_manager.inst_server,
     google_compute_region_autoscaler.inst_server_autoscaler
   ]
 
-# variable "lb_http_backends" {
-#   type = map(object({
-#     port            = number
-#     protocol        = string
-#     http_port       = number
-#     port_name       = string
-#     timeout_sec     = number
-#     enable_cdn      = bool
-#     health_check    = map(string)
-#     log_config      = map(any)
-#     groups          = list(map(any))
-#     iap_config      = map(any)
-#   }))
-#   description = "Backend configurations for the HTTP load balancer"
-# }
 
-
-
-   backends = {
+  backends = {
     default = {
       port        = 3000
       protocol    = "HTTP"
@@ -672,7 +655,6 @@ module "gce-lb-http" {
 
       groups = [
         {
-          # Each node pool instance group should be added to the backend.
           group           = google_compute_region_instance_group_manager.inst_server.instance_group
           balancing_mode  = "UTILIZATION"
           capacity_scaler = 1.0
@@ -685,10 +667,9 @@ module "gce-lb-http" {
       }
     }
   }
-  ssl = var.lb_http_ssl #true
-  # https_redirect = false
-  http_forward                    = var.lb_http_http_forward #false
-  managed_ssl_certificate_domains = var.lb_http_managed_ssl_certificate_domains #["anupbpote.me"]
+  ssl                             = var.lb_http_ssl
+  http_forward                    = var.lb_http_http_forward
+  managed_ssl_certificate_domains = var.lb_http_managed_ssl_certificate_domains
 }
 
 
