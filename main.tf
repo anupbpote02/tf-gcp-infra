@@ -2,18 +2,28 @@
 #   experiments = [module_variable_optional_attrs]
 # }
 
-# terraform {
-#   required_version = "1.7.3"
+terraform {
+  # required_version = "1.7.3"
 
-#   required_providers {
-#     google = {
-#       source  = "hashicorp/google"
-#       version = ">= 3.50"
-#     }
-#   }
+  required_providers {
+    google = {
+      source  = "hashicorp/google"
+      version = ">= 5.21.0"
+    }
 
-#   # experiments = [module_variable_optional_attrs]
-# }
+    google-beta = {
+    source  = "hashicorp/google-beta"
+    version = ">= 4.51.0"
+    }
+
+    archive = {
+    source  = "hashicorp/archive"
+    version = ">= 2.4.2"
+    }
+  }
+
+  # experiments = [module_variable_optional_attrs]
+}
 
 
 
