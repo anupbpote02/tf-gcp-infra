@@ -330,53 +330,6 @@ resource "google_vpc_access_connector" "connector" {
 
 
 
-
-
-
-
-# resource "google_compute_firewall" "egress_vpc_connector_to_vpc_network" {
-#   name    = "egress-from-vpc-connector"
-#   network = google_compute_network.vpc_network.name
-#    direction = "EGRESS"
-#   allow {
-#      protocol = "all"
-
-#     # protocol = "tcp"
-#     # ports    = ["3306","8080"]
-#   }
-
-#   
-#   source_ranges = [google_vpc_access_connector.connector.ip_cidr_range]
-#   destination_ranges = [google_sql_database_instance.webapp_db_instance.ip_address[0].ip_address]
-#  
-#   # target_tags = [var.instance_tags]
-
-#   
-# }
-
-# resource "google_compute_firewall" "ingress_vpc_connector_to_vpc_network" {
-#   name    = "ingress-from-vpc-connector"
-#   network = google_compute_network.vpc_network.name
-
-#   allow {
-#      protocol = "all"
-
-#     # protocol = "tcp"
-#     # ports    = ["3306","8080"]
-#   }
-
-#   
-#   source_ranges = [google_vpc_access_connector.connector.ip_cidr_range]
-#   destination_ranges = [google_sql_database_instance.webapp_db_instance.ip_address[0].ip_address]
-#   
-#   # target_tags = [var.instance_tags]
-
-#   
-# }
-
-
-
-
 # # ---- cloud function code ---- # #
 
 # Service account for the Cloud Function
@@ -630,71 +583,150 @@ resource "google_compute_region_autoscaler" "inst_server_autoscaler" {
 
 # moduel for LB
 
-module "gce-lb-http" {
-  source  = "GoogleCloudPlatform/lb-http/google"
-  version = ">= 9.0"
+# module "gce-lb-http" {
+#   source  = "GoogleCloudPlatform/lb-http/google"
+#   version = ">= 9.0"
 
-  project     = var.project_id
-  name        = var.lb_http_name
-  target_tags = var.lb_http_target_tags
+#   project     = var.project_id
+#   name        = var.lb_http_name
+#   target_tags = var.lb_http_target_tags
 
-  depends_on = [
-    google_compute_region_instance_group_manager.inst_server,
-    google_compute_region_autoscaler.inst_server_autoscaler
-  ]
+#   depends_on = [
+#     google_compute_region_instance_group_manager.inst_server,
+#     google_compute_region_autoscaler.inst_server_autoscaler
+#   ]
 
 
-  backends = {
-    default = {
-      port        = 3000
-      protocol    = "HTTP"
-      port_name   = "appport"
-      timeout_sec = 10
-      enable_cdn  = false
+#   backends = {
+#     default = {
+#       port        = 3000
+#       protocol    = "HTTP"
+#       http_port   = 80
+#       port_name   = "appport"
+#       timeout_sec = 10
+#       enable_cdn  = false
 
-      health_check = {
-        request_path = "/healthz"
-        port         = 3000
-      }
+#       health_check = {
+#         request_path = "/healthz"
+#         port         = 3000
+#       }
 
-      log_config = {
-        enable      = true
-        sample_rate = 1.0
-      }
+#       log_config = {
+#         enable      = true
+#         sample_rate = 1.0
+#       }
 
-      groups = [
-        {
-          group           = google_compute_region_instance_group_manager.inst_server.instance_group
-          balancing_mode  = "UTILIZATION"
-          capacity_scaler = 1.0
-          max_utilization = 0.8
-        },
-      ]
+#       groups = [
+#         {
+#           group           = google_compute_region_instance_group_manager.inst_server.instance_group
+#           balancing_mode  = "UTILIZATION"
+#           capacity_scaler = 1.0
+#           max_utilization = 0.8
+#         },
+#       ]
 
-      iap_config = {
-        enable = false
-      }
-    }
-  }
-  ssl                             = var.lb_http_ssl
-  http_forward                    = var.lb_http_http_forward
-  https_redirect                  = false
-  managed_ssl_certificate_domains = var.lb_http_managed_ssl_certificate_domains
+#       iap_config = {
+#         enable = false
+#       }
+#     }
+#   }
+#   ssl                             = var.lb_http_ssl
+#   http_forward                    = var.lb_http_http_forward
+#   managed_ssl_certificate_domains = var.lb_http_managed_ssl_certificate_domains
+# }
+
+
+
+
+
+resource "google_compute_global_address" "global_address_for_lb" {
+  name="ip-for-lb"
+  ip_version = "IPV4"
+  
 }
 
+resource "google_compute_health_check" "global_health_check" {
+  name = "health-check-for-lb"
+  check_interval_sec = 25
+  healthy_threshold = 3
+  unhealthy_threshold = 3
+  timeout_sec = 20
+  http_health_check {
+    port = 3000
+    port_specification = "USE_FIXED_PORT"
+    proxy_header = "NONE"
+    request_path = "/healthz"
+    
+  }
+}
+
+resource "google_compute_backend_service" "lb_backend_service" {
+  name ="lb-backend"
+  health_checks = [google_compute_health_check.global_health_check.id]
+  load_balancing_scheme = "EXTERNAL"
+  port_name = "appport"
+  protocol = "HTTP"
+  timeout_sec = 30
+  backend {
+    group = google_compute_region_instance_group_manager.inst_server.instance_group
+    balancing_mode = "UTILIZATION"
+    capacity_scaler = 1.0
+    max_utilization = 0.8
+  }
+  
+}
+
+resource "google_compute_url_map" "url_map" {
+  name = "lb-url-map"
+  default_service = google_compute_backend_service.lb_backend_service.id
+  
+}
+
+resource "google_compute_target_https_proxy" "https_proxy" {
+  name = "https-proxy-lb"
+  url_map = google_compute_url_map.url_map.id
+  project = var.project_id
+  provider = google-beta
+  ssl_certificates = [google_compute_managed_ssl_certificate.ssl_certificate.name]
+  depends_on = [ google_compute_managed_ssl_certificate.ssl_certificate ]
+}
+
+resource "google_compute_global_forwarding_rule" "forwarding_rule_proxy" {
+  name="https-forward-rule"
+  ip_protocol = "TCP"
+  load_balancing_scheme = "EXTERNAL"
+  port_range = "443"
+  target = google_compute_target_https_proxy.https_proxy.self_link
+  # ip_address = google_compute_global_address.global_address_for_lb.self_link
+}
+
+
+resource "google_compute_managed_ssl_certificate" "ssl_certificate" {
+  provider = google-beta
+  name = "google-ssl"
+  project = var.project_id
+  managed {
+    domains = ["anupbpote.me"]
+  }
+  
+}
+
+# data google_compute_global_address "data_compute_address"{
+#   name = google_compute_global_address.global_address_for_lb.name
+# }
 
 resource "google_dns_record_set" "recordmap" {
   name         = var.dns_record_name
   type         = var.dns_record_type
   ttl          = var.dns_record_ttl
   managed_zone = data.google_dns_managed_zone.existing_my_zone.name
-  depends_on   = [module.gce-lb-http] # Ensure the DNS record depends on the load balancer being created
+  # depends_on   = [module.gce-lb-http] # Ensure the DNS record depends on the load balancer being created
 
-  rrdatas = [module.gce-lb-http.external_ip] # Use the IP address of your load balancer
+  rrdatas = [google_compute_global_forwarding_rule.forwarding_rule_proxy.ip_address] # Use the IP address of your load balancer
 }
 
 
-# Firewall for 3000 http
+# # Firewall for 3000 http
 resource "google_compute_firewall" "custom_port_firewall" {
   name    = var.webapp_firewall_name
   network = google_compute_network.vpc_network.self_link
@@ -704,15 +736,9 @@ resource "google_compute_firewall" "custom_port_firewall" {
     ports    = var.webapp_firewall_ports
   }
 
-  source_ranges = [module.gce-lb-http.external_ip]
+  source_ranges = [google_compute_global_forwarding_rule.forwarding_rule_proxy.ip_address]
   target_tags   = var.instance_tags
 }
-
-
-
-
-
-
 
 
 
@@ -901,3 +927,52 @@ resource "google_compute_firewall" "custom_port_firewall" {
 
 
 
+# ----------------------
+
+
+
+
+
+
+
+
+
+# resource "google_compute_firewall" "egress_vpc_connector_to_vpc_network" {
+#   name    = "egress-from-vpc-connector"
+#   network = google_compute_network.vpc_network.name
+#    direction = "EGRESS"
+#   allow {
+#      protocol = "all"
+
+#     # protocol = "tcp"
+#     # ports    = ["3306","8080"]
+#   }
+
+#   
+#   source_ranges = [google_vpc_access_connector.connector.ip_cidr_range]
+#   destination_ranges = [google_sql_database_instance.webapp_db_instance.ip_address[0].ip_address]
+#  
+#   # target_tags = [var.instance_tags]
+
+#   
+# }
+
+# resource "google_compute_firewall" "ingress_vpc_connector_to_vpc_network" {
+#   name    = "ingress-from-vpc-connector"
+#   network = google_compute_network.vpc_network.name
+
+#   allow {
+#      protocol = "all"
+
+#     # protocol = "tcp"
+#     # ports    = ["3306","8080"]
+#   }
+
+#   
+#   source_ranges = [google_vpc_access_connector.connector.ip_cidr_range]
+#   destination_ranges = [google_sql_database_instance.webapp_db_instance.ip_address[0].ip_address]
+#   
+#   # target_tags = [var.instance_tags]
+
+#   
+# }
