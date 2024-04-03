@@ -6,32 +6,32 @@ provider "google" {
 
 # Single VPC logic
 resource "google_compute_network" "vpc_network" {
-  name                   = var.vpcs["csye-vpcc-test"].vpc_name
-  auto_create_subnetworks = false
-  routing_mode           = var.routing_mode
+  name                            = var.vpcs["csye-vpcc-test"].vpc_name
+  auto_create_subnetworks         = false
+  routing_mode                    = var.routing_mode
   delete_default_routes_on_create = true
 }
 
 resource "google_compute_route" "default" {
-  name          = var.vpcs["csye-vpcc-test"].network_default_name
-  network       = google_compute_network.vpc_network.name
-  dest_range    = var.route_dest_range
+  name             = var.vpcs["csye-vpcc-test"].network_default_name
+  network          = google_compute_network.vpc_network.name
+  dest_range       = var.route_dest_range
   next_hop_gateway = var.route_next_hop_gateway
-  priority      = 1000
+  priority         = 1000
 }
 
 resource "google_compute_subnetwork" "webapp_subnet" {
-  name            = var.vpcs["csye-vpcc-test"].webapp_subnet_name
-  network         = google_compute_network.vpc_network.name
-  ip_cidr_range   = var.vpcs["csye-vpcc-test"].webapp_subnet_cidr
-  region          = var.region
+  name          = var.vpcs["csye-vpcc-test"].webapp_subnet_name
+  network       = google_compute_network.vpc_network.name
+  ip_cidr_range = var.vpcs["csye-vpcc-test"].webapp_subnet_cidr
+  region        = var.region
 }
 
 resource "google_compute_subnetwork" "db_subnet" {
-  name            = var.vpcs["csye-vpcc-test"].db_subnet_name
-  network         = google_compute_network.vpc_network.name
-  ip_cidr_range   = var.vpcs["csye-vpcc-test"].db_subnet_cidr
-  region          = var.region
+  name          = var.vpcs["csye-vpcc-test"].db_subnet_name
+  network       = google_compute_network.vpc_network.name
+  ip_cidr_range = var.vpcs["csye-vpcc-test"].db_subnet_cidr
+  region        = var.region
 }
 
 # Retrieve VPC information
@@ -49,9 +49,9 @@ resource "google_compute_subnetwork" "db_subnet" {
 
 # Creating service account for log and monitoring
 resource "google_service_account" "logging_sa" {
-  account_id   =  var.logging_sa_account_id
-  display_name =  var.logging_sa_display_name
-  description  =  var.logging_sa_description
+  account_id   = var.logging_sa_account_id
+  display_name = var.logging_sa_display_name
+  description  = var.logging_sa_description
   project      = var.project_id
 }
 
@@ -91,10 +91,10 @@ resource "google_project_iam_binding" "pubsub_binding" {
 
 # Compute engine instance
 resource "google_compute_instance" "webapp_instance" {
-  name         = var.vpcs["csye-vpcc-test"].instance_name_prefix
-  machine_type = var.machine_type
-  zone         = var.zone
-  allow_stopping_for_update  = true
+  name                      = var.vpcs["csye-vpcc-test"].instance_name_prefix
+  machine_type              = var.machine_type
+  zone                      = var.zone
+  allow_stopping_for_update = true
 
   boot_disk {
     initialize_params {
@@ -108,19 +108,19 @@ resource "google_compute_instance" "webapp_instance" {
     network    = google_compute_network.vpc_network.self_link
     subnetwork = google_compute_subnetwork.webapp_subnet.name
     access_config {
-      
+
     }
   }
 
-    service_account {
+  service_account {
     email  = google_service_account.logging_sa.email
-    scopes = var.service_account_scopes 
-    
+    scopes = var.service_account_scopes
+
   }
 
   tags = var.instance_tags
 
-  metadata_startup_script =  <<-SCRIPT
+  metadata_startup_script = <<-SCRIPT
     #!/bin/bash
 
     # Get into the folder of webapp
@@ -139,30 +139,18 @@ resource "google_compute_instance" "webapp_instance" {
 
     
   SCRIPT
-    
+
 
 }
 
-# Firewall for 3000 http
-resource "google_compute_firewall" "custom_port_firewall" {
-  name    = var.webapp_firewall_name
-  network = google_compute_network.vpc_network.self_link
 
-  allow {
-    protocol = var.webapp_firewall_protocols[0]
-    ports    = var.webapp_firewall_ports
-  }
-
-  source_ranges = var.webapp_firewall_source_ranges
-  target_tags   = var.instance_tags
-}
 
 # Firewall for denying SSH
 resource "google_compute_firewall" "deny_ssh" {
   name    = var.deny_ssh_firewall_name
   network = google_compute_network.vpc_network.self_link
 
-  deny {
+  allow {
     protocol = var.ssh_firewall_protocols[0]
     ports    = var.ssh_firewall_ports
   }
@@ -171,15 +159,38 @@ resource "google_compute_firewall" "deny_ssh" {
   target_tags   = var.instance_tags
 }
 
+
+# LB firewall
+
+resource "google_compute_firewall" "health_lbc_webapp" {
+  name    = "health-lbc-webapp"
+  network = google_compute_network.vpc_network.self_link
+
+  allow {
+    protocol = "tcp"
+    ports    = ["3000"]
+  }
+
+  source_ranges = [
+    "35.191.0.0/16",
+    "130.211.0.0/22"
+  ]
+
+  target_tags = ["csye6225"]
+}
+
+
+
+
 # CloudSQL Instance
 # Private Network Configuration
 # resource "google_compute_network" "private_network" {
-  
+
 #   name     = var.vpcs["csye-vpcc-test"].vpc_name
 # }
 
 resource "google_compute_global_address" "private_ip_address" {
-  
+
   name          = var.private_ip_address_name
   purpose       = var.private_ip_address_purpose
   address_type  = var.private_ip_address_type
@@ -188,7 +199,7 @@ resource "google_compute_global_address" "private_ip_address" {
 }
 
 resource "google_service_networking_connection" "private_vpc_connection" {
- 
+
   network                 = google_compute_network.vpc_network.id
   service                 = "servicenetworking.googleapis.com"
   reserved_peering_ranges = [google_compute_global_address.private_ip_address.name]
@@ -200,19 +211,19 @@ resource "random_id" "db_name_suffix" {
 
 # CloudSQL Instance
 resource "google_sql_database_instance" "webapp_db_instance" {
-  
+
   name             = "private-instance-${random_id.db_name_suffix.hex}"
   region           = var.db_instance_region
   database_version = var.db_instance_database_version
 
   deletion_protection = false
-  depends_on = [google_service_networking_connection.private_vpc_connection]
+  depends_on          = [google_service_networking_connection.private_vpc_connection]
 
   settings {
-    tier = var.db_instance_tier
+    tier              = var.db_instance_tier
     availability_type = var.db_instance_availability_type
-    disk_type = var.db_instance_disk_type
-    disk_size = var.db_instance_disk_size
+    disk_type         = var.db_instance_disk_type
+    disk_size         = var.db_instance_disk_size
 
     ip_configuration {
       ipv4_enabled                                  = false
@@ -220,7 +231,7 @@ resource "google_sql_database_instance" "webapp_db_instance" {
       enable_private_path_for_google_cloud_services = true
     }
     backup_configuration {
-      enabled = true
+      enabled            = true
       binary_log_enabled = true
     }
   }
@@ -261,25 +272,27 @@ data "google_dns_managed_zone" "existing_my_zone" {
 #   zone  = var.zone
 # }
 
+
+# ----------------------DNS compute----------------------------------------------- 
 # Define DNS Record and map A record
-resource "google_dns_record_set" "recordmap" {
-  name         = var.dns_record_name
-  type         = var.dns_record_type
-  ttl          = var.dns_record_ttl
-  managed_zone = data.google_dns_managed_zone.existing_my_zone.name
-  depends_on   = [google_compute_instance.webapp_instance]
+# resource "google_dns_record_set" "recordmap" {
+#   name         = var.dns_record_name
+#   type         = var.dns_record_type
+#   ttl          = var.dns_record_ttl
+#   managed_zone = data.google_dns_managed_zone.existing_my_zone.name
+#   depends_on   = [google_compute_instance.webapp_instance]
 
-  rrdatas = [google_compute_instance.webapp_instance.network_interface[0].access_config[0].nat_ip]
-}
+#   rrdatas = [google_compute_instance.webapp_instance.network_interface[0].access_config[0].nat_ip]
+# }
 
-
+# -----------------------------------------------------------------------------------
 
 # Define VPC Access connector-----
 resource "google_vpc_access_connector" "connector" {
-  name          = var.vpc_access_connector_name #"cf-connector-dum"
+  name          = var.vpc_access_connector_name          #"cf-connector-dum"
   ip_cidr_range = var.vpc_access_connector_ip_cidr_range #"10.8.0.0/28"  
   network       = google_compute_network.vpc_network.name
-  region          = var.region
+  region        = var.region
 }
 
 
@@ -315,7 +328,7 @@ resource "google_vpc_access_connector" "connector" {
 # resource "google_compute_firewall" "ingress_vpc_connector_to_vpc_network" {
 #   name    = "ingress-from-vpc-connector"
 #   network = google_compute_network.vpc_network.name
-  
+
 #   allow {
 #      protocol = "all"
 
@@ -339,14 +352,14 @@ resource "google_vpc_access_connector" "connector" {
 
 # Service account for the Cloud Function
 resource "google_service_account" "cloud_function_service_account" {
-  account_id   = var.cloud_function_service_account_id #"cloud-function-sa-v22"
+  account_id   = var.cloud_function_service_account_id           #"cloud-function-sa-v22"
   display_name = var.cloud_function_service_account_display_name #"Cloud Function Service Account"
 }
 
 # permissions to the service account
 resource "google_project_iam_member" "cloud_function_invoker" {
   project = var.project_id
-  role    =  var.cloud_function_invoker_role #"roles/cloudfunctions.invoker"
+  role    = var.cloud_function_invoker_role #"roles/cloudfunctions.invoker"
   member  = "serviceAccount:${google_service_account.cloud_function_service_account.email}"
 }
 
@@ -373,7 +386,7 @@ resource "google_project_iam_member" "vpc_access_user" {
 
 # Cloud Pub/Sub Topic 
 resource "google_pubsub_topic" "verify_test" {
-  name                = var.pubsub_topic_name
+  name                       = var.pubsub_topic_name
   message_retention_duration = var.pubsub_message_retention_duration #"604800s"
 }
 
@@ -382,10 +395,10 @@ resource "google_pubsub_subscription" "tf_subscription" {
   name  = var.pubsub_subscription_name
   topic = google_pubsub_topic.verify_test.name
 
-  ack_deadline_seconds = var.pubsub_subscription_ack_deadline_seconds 
-  
+  ack_deadline_seconds = var.pubsub_subscription_ack_deadline_seconds
 
- 
+
+
 }
 
 # Data block to reference existing Google Cloud Storage bucket
@@ -409,9 +422,9 @@ resource "google_cloudfunctions2_function" "tf_function" {
   description = var.cloud_function_description #"Cloud Function triggered by Pub/Sub"
 
 
-  
+
   build_config {
-    runtime    = var.cloud_function_runtime #"nodejs20"
+    runtime     = var.cloud_function_runtime     #"nodejs20"
     entry_point = var.cloud_function_entry_point #"funcemail"
     source {
       storage_source {
@@ -420,29 +433,29 @@ resource "google_cloudfunctions2_function" "tf_function" {
       }
     }
   }
-  
+
   event_trigger {
     # trigger_region = "us-central1"
-    trigger_region = var.cloud_function_trigger_region #"us-east1"
-    event_type = var.cloud_function_event_type #"google.cloud.pubsub.topic.v1.messagePublished"
-    pubsub_topic = google_pubsub_topic.verify_test.id
+    trigger_region        = var.cloud_function_trigger_region #"us-east1"
+    event_type            = var.cloud_function_event_type     #"google.cloud.pubsub.topic.v1.messagePublished"
+    pubsub_topic          = google_pubsub_topic.verify_test.id
     service_account_email = google_service_account.cloud_function_service_account.email
-    retry_policy = var.cloud_function_retry_policy #"RETRY_POLICY_RETRY"
+    retry_policy          = var.cloud_function_retry_policy #"RETRY_POLICY_RETRY"
   }
-  
-  
+
+
   service_config {
     environment_variables = {
       MAILGUN_API_KEY = var.cloud_function_mailgun_api_key #"a2e63c20ea328739a107e2be4f0a8b10-309b0ef4-31a65dab"
-      
+
       DB_HOST     = google_sql_database_instance.webapp_db_instance.ip_address[0].ip_address
       DB_NAME     = var.webapp_database_name
       DB_USER     = var.webapp_user_name
       DB_PASSWORD = random_password.webapp_db_password.result
 
     }
-     vpc_connector = google_vpc_access_connector.connector.name
-     service_account_email = google_service_account.cloud_function_service_account.email
+    vpc_connector         = google_vpc_access_connector.connector.name
+    service_account_email = google_service_account.cloud_function_service_account.email
   }
 
 
@@ -450,6 +463,279 @@ resource "google_cloudfunctions2_function" "tf_function" {
 }
 
 # # cloud func end-------------------
+
+
+
+# Autoscaler, instance group and LB
+
+
+data "google_compute_image" "webapp_image" {
+  name = var.boot_disk_image #"webapp-image"
+
+}
+
+
+# regional autoscaler
+
+resource "google_compute_region_instance_template" "instance_template" {
+  name                 = var.instance_template_name #"instance-template-6"
+  description          = var.instance_template_description #"Custom instance template for webapp"
+  region               = var.instance_region #"us-east1"
+  instance_description = var.instance_description#"instances created by instance template"
+
+  machine_type = var.machine_type #"e2-medium"
+  # can_ip_forward = false
+
+  tags = var.instance_tags
+
+  disk {
+    source_image = data.google_compute_image.webapp_image.self_link
+    # type  = "pd-balanced"
+    disk_size_gb = var.disk_size_gb #80
+    # auto_delete  = true
+    # boot         = true
+  }
+
+  network_interface {
+    network    = google_compute_network.vpc_network.self_link
+    subnetwork = google_compute_subnetwork.webapp_subnet.name
+    access_config {
+      // Add access config details if needed
+    }
+
+    # network_tags = ["csye6225"]  # Add the network tag here
+  }
+
+  # scheduling {
+  #   automatic_restart = true
+  #   on_host_maintenance = "MIGRATE"
+  # }
+
+  # metadata = {
+  #   foo = "bar"
+  # }
+
+  metadata_startup_script = <<-SCRIPT
+    #!/bin/bash
+
+    # Get into the folder of webapp
+    # # Step 0: Get into the folder of webapp
+    echo "Step 0: Get into the folder of webapp"
+    cd /opt/webapp-main/
+
+
+    # Get CloudSQL instance connection details from metadata server
+    # # Step 1: Create the .env file
+    echo "Step 1: Creating  the .env file"
+    echo "DB_NAME=${google_sql_database.webapp_database.name}" | sudo tee -a .env
+    echo "DB_USER=${google_sql_user.webapp_user.name}" | sudo tee -a .env
+    echo "DB_PASSWORD=${google_sql_user.webapp_user.password}" | sudo tee -a .env
+    echo "DB_HOST=${google_sql_database_instance.webapp_db_instance.ip_address[0].ip_address}" | sudo tee -a .env
+
+    
+  SCRIPT
+
+  service_account {
+    email  = google_service_account.logging_sa.email
+    scopes = var.service_account_scopes
+  }
+}
+
+
+resource "google_compute_region_health_check" "region_health" {
+  name                = var.region_health_name #"region-health-check"
+  check_interval_sec  = var.check_interval_sec #5
+  timeout_sec         = var.timeout_sec #5
+  healthy_threshold   = var.healthy_threshold #2
+  unhealthy_threshold = var.unhealthy_threshold #2
+  region              = var.rh_region #"us-east1"
+  http_health_check {
+    request_path = var.http_request_path #"/healthz"
+    port         = var.http_port #3000
+  }
+}
+
+resource "google_compute_region_instance_group_manager" "inst_server" {
+  name = var.instance_group_manager_name #"instance-group-611" # Adjusted name as per your requirement
+
+  base_instance_name        = var.base_instance_name #"app"
+  region                    = var.igm_region #"us-east1"
+  distribution_policy_zones = var.distribution_policy_zones #["us-east1-d", "us-east1-b", "us-east1-c"] # Multi-zone setup
+
+  version {
+    instance_template = google_compute_region_instance_template.instance_template.self_link
+  }
+
+  # target_size {
+  #   min = 1
+  #   max = 3
+  # }
+
+  named_port {
+    name = var.named_port_name #"appport"
+    port = var.named_port_port #3000 
+  }
+
+  auto_healing_policies {
+    health_check      = google_compute_region_health_check.region_health.id
+    initial_delay_sec = var.auto_healing_initial_delay_sec #300
+  }
+}
+
+resource "google_compute_region_autoscaler" "inst_server_autoscaler" {
+  name   = var.autoscaler_name #"app-server-autoscaler"
+  region = var.autoscaler_region #"us-east1"
+  target = google_compute_region_instance_group_manager.inst_server.id
+
+  autoscaling_policy {
+    max_replicas    = var.autoscaling_max_replicas #3
+    min_replicas    = var.autoscaling_min_replicas #1
+    cooldown_period = var.autoscaling_cooldown_period #60
+
+    cpu_utilization {
+      target = var.cpu_utilization_target #0.05
+    }
+  }
+}
+
+
+# moduel for LB
+
+module "gce-lb-http" {
+  source  = "GoogleCloudPlatform/lb-http/google"
+  version = "~> 9.0"
+
+  project     = var.project_id
+  name        = var.lb_http_name #"dummy-http-lb"
+  target_tags = var.lb_http_target_tags #["csye6225"]
+
+  depends_on = [
+    google_compute_region_instance_group_manager.inst_server,
+    google_compute_region_autoscaler.inst_server_autoscaler
+  ]
+
+# variable "lb_http_backends" {
+#   type = map(object({
+#     port            = number
+#     protocol        = string
+#     http_port       = number
+#     port_name       = string
+#     timeout_sec     = number
+#     enable_cdn      = bool
+#     health_check    = map(string)
+#     log_config      = map(any)
+#     groups          = list(map(any))
+#     iap_config      = map(any)
+#   }))
+#   description = "Backend configurations for the HTTP load balancer"
+# }
+
+
+
+   backends = {
+    default = {
+      port        = 3000
+      protocol    = "HTTP"
+      http_port   = 80
+      port_name   = "appport"
+      timeout_sec = 10
+      enable_cdn  = false
+
+      health_check = {
+        request_path = "/healthz"
+        port         = 3000
+      }
+
+      log_config = {
+        enable      = true
+        sample_rate = 1.0
+      }
+
+      groups = [
+        {
+          # Each node pool instance group should be added to the backend.
+          group           = google_compute_region_instance_group_manager.inst_server.instance_group
+          balancing_mode  = "UTILIZATION"
+          capacity_scaler = 1.0
+          max_utilization = 0.8
+        },
+      ]
+
+      iap_config = {
+        enable = false
+      }
+    }
+  }
+  ssl = var.lb_http_ssl #true
+  # https_redirect = false
+  http_forward                    = var.lb_http_http_forward #false
+  managed_ssl_certificate_domains = var.lb_http_managed_ssl_certificate_domains #["anupbpote.me"]
+}
+
+
+resource "google_dns_record_set" "recordmap" {
+  name         = var.dns_record_name
+  type         = var.dns_record_type
+  ttl          = var.dns_record_ttl
+  managed_zone = data.google_dns_managed_zone.existing_my_zone.name
+  depends_on   = [module.gce-lb-http] # Ensure the DNS record depends on the load balancer being created
+
+  rrdatas = [module.gce-lb-http.external_ip] # Use the IP address of your load balancer
+}
+
+
+# Firewall for 3000 http
+resource "google_compute_firewall" "custom_port_firewall" {
+  name    = var.webapp_firewall_name
+  network = google_compute_network.vpc_network.self_link
+
+  allow {
+    protocol = var.webapp_firewall_protocols[0]
+    ports    = var.webapp_firewall_ports
+  }
+
+  source_ranges = [module.gce-lb-http.external_ip]
+  target_tags   = var.instance_tags
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 # # --------------------------------------------
 
@@ -528,7 +814,7 @@ resource "google_cloudfunctions2_function" "tf_function" {
 # #     # Using webapp_subnet for this VPC
 # #     subnetwork = google_compute_subnetwork.webapp_subnet[each.key].name  
 # #     access_config {
-      
+
 # #     }
 # #   }
 
@@ -547,13 +833,13 @@ resource "google_cloudfunctions2_function" "tf_function" {
 # #     protocol = var.webapp_firewall_protocols[0]
 # #    # application port
 # #     ports    = var.webapp_firewall_ports
- 
+
 # #   }
 
 # #   source_ranges = var.webapp_firewall_source_ranges
 # #   # Target instance tag
 # #   target_tags   = var.instance_tags  
-  
+
 
 # # }
 
@@ -600,4 +886,8 @@ resource "google_cloudfunctions2_function" "tf_function" {
 # #   ip_cidr_range = var.db_subnet_cidr
 # #   region        = var.region
 # # }
+
+
+
+
 

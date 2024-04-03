@@ -24,11 +24,11 @@ variable "routing_mode" {
   description = "Routing mode for the VPC"
 }
 
-variable "machine_type" {
-  type        = string
-  default     = "e2-medium"
-  description = "Machine type for the GCE instance"
-}
+# variable "machine_type" {
+#   type        = string
+#   default     = "e2-medium"
+#   description = "Machine type for the GCE instance"
+# }
 
 variable "boot_disk_image" {
   type        = string
@@ -318,7 +318,7 @@ variable "pubsub_subscription_ack_deadline_seconds" {
 variable "pubsub_message_retention_duration" {
   type        = string
   description = "Duration for retaining messages in the Cloud Pub/Sub topic"
-  default     = "604800s"  
+  default     = "604800s"
 }
 
 
@@ -326,13 +326,13 @@ variable "pubsub_message_retention_duration" {
 variable "function_bucket_name" {
   type        = string
   description = "Name of the Google Storage bucket containing the function ZIP file"
-  default     = "verify-bucket6"  
+  default     = "verify-bucket6"
 }
 
 variable "function_zip_name" {
   type        = string
   description = "Name of the ZIP file containing the function source code"
-  default     = "function-source.zip"  
+  default     = "function-source.zip"
 }
 
 
@@ -342,25 +342,25 @@ variable "function_zip_name" {
 variable "cloud_function_name" {
   type        = string
   description = "Name of the Cloud Function"
-  default     = "dummy-tf-v22"  
+  default     = "dummy-tf-v22"
 }
 
 variable "cloud_function_description" {
   type        = string
   description = "Description of the Cloud Function"
-  default     = "A Cloud Function triggered by Pub/Sub"  
+  default     = "A Cloud Function triggered by Pub/Sub"
 }
 
 variable "cloud_function_runtime" {
   type        = string
   description = "Runtime for the Cloud Function"
-  default     = "nodejs20"  # Default runtime
+  default     = "nodejs20" # Default runtime
 }
 
 variable "cloud_function_entry_point" {
   type        = string
   description = "Entry point for the Cloud Function"
-  default     = "funcemail"  
+  default     = "funcemail"
 }
 
 
@@ -369,38 +369,299 @@ variable "cloud_function_entry_point" {
 variable "cloud_function_trigger_region" {
   type        = string
   description = "Region where the Cloud Function is triggered"
-  default     = "us-east1"  
+  default     = "us-east1"
 }
 
 variable "cloud_function_event_type" {
   type        = string
   description = "Event type for triggering the Cloud Function"
-  default     = "google.cloud.pubsub.topic.v1.messagePublished"  
+  default     = "google.cloud.pubsub.topic.v1.messagePublished"
 }
 
 variable "cloud_function_retry_policy" {
   type        = string
   description = "Retry policy for the Cloud Function"
-  default     = "RETRY_POLICY_RETRY"  
+  default     = "RETRY_POLICY_RETRY"
 }
 
 
 variable "cloud_function_mailgun_api_key" {
   type        = string
   description = "Mailgun API key for the Cloud Function environment"
-  default     = "a2e63c20ea328739a107e2be4f0a8b10-309b0ef4-31a65dab"  
+  default     = "a2e63c20ea328739a107e2be4f0a8b10-309b0ef4-31a65dab"
 }
 
+
+
+
+
+# Variables for autoscaler, instance_group and LB
+
+variable "instance_template_name" {
+  type        = string
+  description = "Name for the instance template"
+  default     = "instance-template-6"
+}
+
+variable "instance_template_description" {
+  type        = string
+  description = "Description for the instance template"
+  default     = "Custom instance template for webapp"
+}
+
+variable "instance_region" {
+  type        = string
+  description = "Region for the instance template"
+  default     = "us-east1"
+}
+
+
+variable "machine_type" {
+  type        = string
+  description = "Machine type for the instance template"
+  default     = "e2-medium"
+}
+# same as compute instance
+
+
+variable "disk_size_gb" {
+  type        = number
+  description = "Disk size (in GB) for the instance template"
+  default     = 80
+}
+
+variable "instance_description" {
+  type        = string
+  description = "Description assigned to instances created by instance template"
+  default     = "instances created by instance template"
+}
+
+
+
+
+
+#region health check
+
+variable "region_health_name" {
+  type        = string
+  description = "Name for the region health check"
+  default     = "region-health-check"
+}
+
+variable "check_interval_sec" {
+  type        = number
+  description = "Interval in seconds between each health check"
+  default     = 5
+}
+
+variable "timeout_sec" {
+  type        = number
+  description = "Timeout in seconds for each health check"
+  default     = 5
+}
+
+variable "healthy_threshold" {
+  type        = number
+  description = "Number of consecutive successful health checks to be considered healthy"
+  default     = 2
+}
+
+variable "unhealthy_threshold" {
+  type        = number
+  description = "Number of consecutive failed health checks to be considered unhealthy"
+  default     = 2
+}
+
+variable "rh_region" {
+  type        = string
+  description = "Region in which the health check will be created"
+  default     = "us-east1"
+}
+
+
+variable "http_request_path" {
+  type        = string
+  description = "Path to be used in HTTP health checks"
+  default     = "/healthz"
+}
+
+variable "http_port" {
+  type        = number
+  description = "Port to be used in HTTP health checks"
+  default     = 3000
+}
+
+
+
+variable "instance_group_manager_name" {
+  type        = string
+  description = "Name for the instance group manager"
+  default     = "instance-group-611"
+}
+
+variable "base_instance_name" {
+  type        = string
+  description = "Base name for the instances in the instance group"
+  default     = "app"
+}
+
+variable "igm_region" {
+  type        = string
+  description = "Region in which the instance group manager will be created"
+  default     = "us-east1"
+}
+
+variable "distribution_policy_zones" {
+  type        = list(string)
+  description = "List of zones for distributing instances in the instance group"
+  default     = ["us-east1-d", "us-east1-b", "us-east1-c"]
+}
+
+
+variable "named_port_name" {
+  type        = string
+  description = "Name for the named port"
+  default     = "appport"
+}
+
+variable "named_port_port" {
+  type        = number
+  description = "Port number for the named port"
+  default     = 3000
+}
+
+variable "auto_healing_initial_delay_sec" {
+  type        = number
+  description = "Initial delay in seconds for auto-healing policies"
+  default     = 300
+}
+
+
+#compute_region_autoscaler
+
+variable "autoscaler_name" {
+  type        = string
+  description = "Name for the autoscaler"
+  default     = "app-server-autoscaler"
+}
+
+variable "autoscaler_region" {
+  type        = string
+  description = "Region for the autoscaler"
+  default     = "us-east1"
+}
+
+
+variable "autoscaling_max_replicas" {
+  type        = number
+  description = "Maximum number of replicas for autoscaling"
+  default     = 3
+}
+
+variable "autoscaling_min_replicas" {
+  type        = number
+  description = "Minimum number of replicas for autoscaling"
+  default     = 1
+}
+
+variable "autoscaling_cooldown_period" {
+  type        = number
+  description = "Cooldown period in seconds for autoscaling"
+  default     = 60
+}
+
+variable "cpu_utilization_target" {
+  type        = number
+  description = "Target CPU utilization for autoscaling"
+  default     = 0.05
+}
+
+
+
+
+# moduel LB
+
+variable "lb_http_source" {
+  type        = string
+  description = "Source of the HTTP load balancer module"
+  default     = "GoogleCloudPlatform/lb-http/google"
+}
+
+variable "lb_http_version" {
+  type        = string
+  description = "Version of the HTTP load balancer module"
+  default     = "~> 9.0"
+}
+
+variable "lb_http_name" {
+  type        = string
+  description = "Name of the HTTP load balancer"
+  default     = "dummy-http-lb"
+}
+
+variable "lb_http_target_tags" {
+  type        = list(string)
+  description = "Target tags for the HTTP load balancer"
+  default     = ["csye6225"]
+}
+
+
+
+
+
+variable "lb_http_ssl" {
+  type        = bool
+  description = "Enable SSL for the HTTP load balancer"
+  default     = true
+}
+
+variable "lb_http_http_forward" {
+  type        = bool
+  description = "Enable HTTP forwarding for the HTTP load balancer"
+  default     = false
+}
+
+variable "lb_http_managed_ssl_certificate_domains" {
+  type        = list(string)
+  description = "Domains for managed SSL certificates for the HTTP load balancer"
+  default     = ["anupbpote.me"]
+}
+
+
+
+
+
+
+# variable "lb_http_backends" {
+#   type = map(object({
+#     port            = number
+#     protocol        = string
+#     http_port       = number
+#     port_name       = string
+#     timeout_sec     = number
+#     enable_cdn      = bool
+#     health_check    = map(string)
+#     log_config      = map(any)
+#     groups          = list(map(any))
+#     iap_config      = map(any)
+#   }))
+#   description = "Backend configurations for the HTTP load balancer"
+# }
+
+
+
+
+# VPC map
 variable "vpcs" {
-  type        = map(object({
-    project_id            = string
-    vpc_name              = string
-    webapp_subnet_name    = string
-    webapp_subnet_cidr    = string
-    db_subnet_name        = string
-    db_subnet_cidr        = string
-    network_default_name  = string
-    instance_name_prefix  = string
+  type = map(object({
+    project_id           = string
+    vpc_name             = string
+    webapp_subnet_name   = string
+    webapp_subnet_cidr   = string
+    db_subnet_name       = string
+    db_subnet_cidr       = string
+    network_default_name = string
+    instance_name_prefix = string
   }))
   description = "Map of VPC configurations"
 }
