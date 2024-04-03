@@ -36,9 +36,9 @@ provider "google" {
 # Single VPC logic
 resource "google_compute_network" "vpc_network" {
   name                            = var.vpcs["csye-vpcc-test"].vpc_name
-  auto_create_subnetworks         = false
+  auto_create_subnetworks         = var.auto_create_sub #false
   routing_mode                    = var.routing_mode
-  delete_default_routes_on_create = true
+  delete_default_routes_on_create = var.delete_default_routes #true
 }
 
 resource "google_compute_route" "default" {
@@ -46,7 +46,7 @@ resource "google_compute_route" "default" {
   network          = google_compute_network.vpc_network.name
   dest_range       = var.route_dest_range
   next_hop_gateway = var.route_next_hop_gateway
-  priority         = 1000
+  priority         = var.route_priority #1000
 }
 
 resource "google_compute_subnetwork" "webapp_subnet" {
@@ -192,20 +192,17 @@ resource "google_compute_firewall" "deny_ssh" {
 # LB firewall
 
 resource "google_compute_firewall" "health_lbc_webapp" {
-  name    = "health-lbc-webapp"
+  name    = var.firewall_name #"health-lbc-webapp"
   network = google_compute_network.vpc_network.self_link
 
   allow {
-    protocol = "tcp"
-    ports    = ["3000"]
+    protocol = var.firewall_protocol #"tcp"
+    ports    = var.firewall_ports #["3000"]
   }
 
-  source_ranges = [
-    "35.191.0.0/16",
-    "130.211.0.0/22"
-  ]
+  source_ranges = var.firewall_source_ranges #[ "35.191.0.0/16","130.211.0.0/22"]
 
-  target_tags = ["csye6225"]
+  target_tags = var.firewall_target_tags #["csye6225"]
 }
 
 
@@ -245,7 +242,7 @@ resource "google_sql_database_instance" "webapp_db_instance" {
   region           = var.db_instance_region
   database_version = var.db_instance_database_version
 
-  deletion_protection = false
+  deletion_protection = var.db_ins_del_protection #false
   depends_on          = [google_service_networking_connection.private_vpc_connection]
 
   settings {
@@ -255,13 +252,13 @@ resource "google_sql_database_instance" "webapp_db_instance" {
     disk_size         = var.db_instance_disk_size
 
     ip_configuration {
-      ipv4_enabled                                  = false
+      ipv4_enabled                                  = var.ipv4_enabled #false
       private_network                               = google_compute_network.vpc_network.id
-      enable_private_path_for_google_cloud_services = true
+      enable_private_path_for_google_cloud_services = var.ipv4_enabled_pth #true
     }
     backup_configuration {
-      enabled            = true
-      binary_log_enabled = true
+      enabled            = var.backup_enabled #true
+      binary_log_enabled = var.binary_log_enabled #true
     }
   }
 }
@@ -275,9 +272,9 @@ resource "google_sql_database" "webapp_database" {
 
 # Randomly generated password for CloudSQL User
 resource "random_password" "webapp_db_password" {
-  length  = 6
-  special = false
-  lower   = true
+  length  = var.password_length #6
+  special = var.special_characters #false
+  lower   = var.lowercase_characters #true
 }
 
 # CloudSQL Database User
@@ -538,7 +535,7 @@ resource "google_compute_region_health_check" "region_health" {
 }
 
 resource "google_compute_region_instance_group_manager" "inst_server" {
-  name = var.instance_group_manager_name #"instance-group-611" # Adjusted name as per your requirement
+  name = var.instance_group_manager_name #"instance-group-611" 
 
   base_instance_name        = var.base_instance_name        #"app"
   region                    = var.igm_region                #"us-east1"
@@ -570,8 +567,8 @@ resource "google_compute_region_autoscaler" "inst_server_autoscaler" {
   target = google_compute_region_instance_group_manager.inst_server.id
 
   autoscaling_policy {
-    max_replicas    = var.autoscaling_max_replicas    #3
-    min_replicas    = var.autoscaling_min_replicas    #1
+    max_replicas    = var.autoscaling_max_replicas    #6
+    min_replicas    = var.autoscaling_min_replicas    #3
     cooldown_period = var.autoscaling_cooldown_period #60
 
     cpu_utilization {
@@ -640,50 +637,50 @@ resource "google_compute_region_autoscaler" "inst_server_autoscaler" {
 
 
 resource "google_compute_global_address" "global_address_for_lb" {
-  name="ip-for-lb"
-  ip_version = "IPV4"
+  name= var.global_address_name #"ip-for-lb"
+  ip_version = var.ip_version #"IPV4"
   
 }
 
 resource "google_compute_health_check" "global_health_check" {
-  name = "health-check-for-lb"
-  check_interval_sec = 25
-  healthy_threshold = 3
-  unhealthy_threshold = 3
-  timeout_sec = 20
+  name = var.health_check_name_ghc #"health-check-for-lb"
+  check_interval_sec = var.check_interval_sec_ghc #25
+  healthy_threshold = var.healthy_threshold_ghc #3
+  unhealthy_threshold = var.unhealthy_threshold_ghc #3
+  timeout_sec = var.timeout_sec_ghc #20
   http_health_check {
-    port = 3000
-    port_specification = "USE_FIXED_PORT"
-    proxy_header = "NONE"
-    request_path = "/healthz"
+    port = var.http_port_ghc #3000
+    port_specification = var.port_specification_ghc #"USE_FIXED_PORT"
+    proxy_header = var.proxy_header_ghc #"NONE"
+    request_path = var.request_path_ghc #"/healthz"
     
   }
 }
 
 resource "google_compute_backend_service" "lb_backend_service" {
-  name ="lb-backend"
+  name = var.backend_service_name #"lb-backend"
   health_checks = [google_compute_health_check.global_health_check.id]
-  load_balancing_scheme = "EXTERNAL"
-  port_name = "appport"
-  protocol = "HTTP"
-  timeout_sec = 30
+  load_balancing_scheme = var.load_balancing_scheme #"EXTERNAL"
+  port_name = var.port_name #"appport"
+  protocol = var.protocol #"HTTP"
+  timeout_sec = var.timeout_sec_bks #30
   backend {
     group = google_compute_region_instance_group_manager.inst_server.instance_group
-    balancing_mode = "UTILIZATION"
-    capacity_scaler = 1.0
-    max_utilization = 0.8
+    balancing_mode = var.balancing_mode #"UTILIZATION"
+    capacity_scaler = var.capacity_scaler #1.0
+    max_utilization = var.max_utilization #0.8
   }
   
 }
 
 resource "google_compute_url_map" "url_map" {
-  name = "lb-url-map"
+  name = var.url_map_name #"lb-url-map"
   default_service = google_compute_backend_service.lb_backend_service.id
   
 }
 
 resource "google_compute_target_https_proxy" "https_proxy" {
-  name = "https-proxy-lb"
+  name = var.https_proxy_name #"https-proxy-lb"
   url_map = google_compute_url_map.url_map.id
   project = var.project_id
   provider = google-beta
@@ -692,10 +689,10 @@ resource "google_compute_target_https_proxy" "https_proxy" {
 }
 
 resource "google_compute_global_forwarding_rule" "forwarding_rule_proxy" {
-  name="https-forward-rule"
-  ip_protocol = "TCP"
-  load_balancing_scheme = "EXTERNAL"
-  port_range = "443"
+  name= var.forwarding_rule_name #"https-forward-rule"
+  ip_protocol = var.ip_protocol #"TCP"
+  load_balancing_scheme = var.load_balancing_fr #"EXTERNAL"
+  port_range = var.port_range #"443"
   target = google_compute_target_https_proxy.https_proxy.self_link
   # ip_address = google_compute_global_address.global_address_for_lb.self_link
 }
@@ -703,10 +700,10 @@ resource "google_compute_global_forwarding_rule" "forwarding_rule_proxy" {
 
 resource "google_compute_managed_ssl_certificate" "ssl_certificate" {
   provider = google-beta
-  name = "google-ssl"
+  name = var.ssl_certificate_name #"google-ssl"
   project = var.project_id
   managed {
-    domains = ["anupbpote.me"]
+    domains = var.ssl_certificate_domains #["anupbpote.me"]
   }
   
 }
@@ -720,9 +717,9 @@ resource "google_dns_record_set" "recordmap" {
   type         = var.dns_record_type
   ttl          = var.dns_record_ttl
   managed_zone = data.google_dns_managed_zone.existing_my_zone.name
-  # depends_on   = [module.gce-lb-http] # Ensure the DNS record depends on the load balancer being created
+  # depends_on   = [module.gce-lb-http]
 
-  rrdatas = [google_compute_global_forwarding_rule.forwarding_rule_proxy.ip_address] # Use the IP address of your load balancer
+  rrdatas = [google_compute_global_forwarding_rule.forwarding_rule_proxy.ip_address] 
 }
 
 

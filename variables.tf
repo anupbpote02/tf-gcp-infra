@@ -24,6 +24,22 @@ variable "routing_mode" {
   description = "Routing mode for the VPC"
 }
 
+variable "route_priority" {
+  type    = number
+  default = 1000
+}
+
+
+variable "auto_create_sub" {
+  type    = bool
+  default = false
+}
+
+variable "delete_default_routes" {
+  type    = bool
+  default = true
+}
+
 # variable "machine_type" {
 #   type        = string
 #   default     = "e2-medium"
@@ -136,6 +152,34 @@ variable "db_instance_region" {
   description = "Region for the Cloud SQL instance"
   default     = "us-east1"
 }
+
+variable "db_ins_del_protection" {
+  type    = bool
+  default = false
+}
+
+variable "ipv4_enabled" {
+  type    = bool
+  default = false
+}
+
+variable "ipv4_enabled_pth" {
+  type    = bool
+  default = true
+}
+
+variable "backup_enabled" {
+  type    = bool
+  default = true
+}
+
+variable "binary_log_enabled" {
+  type    = bool
+  default = true
+}
+
+
+
 
 variable "db_instance_database_version" {
   type        = string
@@ -555,13 +599,13 @@ variable "autoscaler_region" {
 variable "autoscaling_max_replicas" {
   type        = number
   description = "Maximum number of replicas for autoscaling"
-  default     = 3
+  default     = 6
 }
 
 variable "autoscaling_min_replicas" {
   type        = number
   description = "Minimum number of replicas for autoscaling"
-  default     = 1
+  default     = 3
 }
 
 variable "autoscaling_cooldown_period" {
@@ -577,55 +621,293 @@ variable "cpu_utilization_target" {
 }
 
 
+# resources var for LB
 
-
-# moduel LB
-
-variable "lb_http_source" {
-  type        = string
-  description = "Source of the HTTP load balancer module"
-  default     = "GoogleCloudPlatform/lb-http/google"
+variable "global_address_name" {
+  type    = string
+  default = "ip-for-lb"
 }
 
-variable "lb_http_version" {
-  type        = string
-  description = "Version of the HTTP load balancer module"
-  default     = "~> 9.0"
-}
-
-variable "lb_http_name" {
-  type        = string
-  description = "Name of the HTTP load balancer"
-  default     = "dummy-http-lb"
-}
-
-variable "lb_http_target_tags" {
-  type        = list(string)
-  description = "Target tags for the HTTP load balancer"
-  default     = ["csye6225"]
+variable "ip_version" {
+  type    = string
+  default = "IPV4"
 }
 
 
-
-
-
-variable "lb_http_ssl" {
-  type        = bool
-  description = "Enable SSL for the HTTP load balancer"
-  default     = true
+variable "health_check_name_ghc" {
+  type    = string
+  default = "health-check-for-lb"
 }
 
-variable "lb_http_http_forward" {
-  type        = bool
-  description = "Enable HTTP forwarding for the HTTP load balancer"
-  default     = false
+variable "check_interval_sec_ghc" {
+  type    = number
+  default = 25
 }
 
-variable "lb_http_managed_ssl_certificate_domains" {
-  type        = list(string)
-  description = "Domains for managed SSL certificates for the HTTP load balancer"
-  default     = ["anupbpote.me"]
+variable "healthy_threshold_ghc" {
+  type    = number
+  default = 3
 }
+
+variable "unhealthy_threshold_ghc" {
+  type    = number
+  default = 3
+}
+
+variable "timeout_sec_ghc" {
+  type    = number
+  default = 20
+}
+
+variable "http_port_ghc" {
+  type    = number
+  default = 3000
+}
+
+variable "port_specification_ghc" {
+  type    = string
+  default = "USE_FIXED_PORT"
+}
+
+variable "proxy_header_ghc" {
+  type    = string
+  default = "NONE"
+}
+
+variable "request_path_ghc" {
+  type    = string
+  default = "/healthz"
+}
+
+
+# backend svc
+
+variable "backend_service_name" {
+  type    = string
+  default = "lb-backend"
+}
+
+
+variable "load_balancing_scheme" {
+  type    = string
+  default = "EXTERNAL"
+}
+
+variable "port_name" {
+  type    = string
+  default = "appport"
+}
+
+variable "protocol" {
+  type    = string
+  default = "HTTP"
+}
+
+variable "timeout_sec_bks" {
+  type    = number
+  default = 30
+}
+
+
+variable "balancing_mode" {
+  type    = string
+  default = "UTILIZATION"
+}
+
+variable "capacity_scaler" {
+  type    = number
+  default = 1.0
+}
+
+variable "max_utilization" {
+  type    = number
+  default = 0.8
+}
+
+
+# url map
+
+variable "url_map_name" {
+  type    = string
+  default = "lb-url-map"
+}
+
+variable "https_proxy_name" {
+  type    = string
+  default = "https-proxy-lb"
+}
+
+
+#LB Forwarding
+
+variable "forwarding_rule_name" {
+  type    = string
+  default = "https-forward-rule"
+}
+
+variable "ip_protocol" {
+  type    = string
+  default = "TCP"
+}
+
+variable "load_balancing_fr" {
+  type    = string
+  default = "EXTERNAL"
+}
+
+variable "port_range" {
+  type    = string
+  default = "443"
+}
+
+# ssl
+
+variable "ssl_certificate_name" {
+  type    = string
+  default = "google-ssl"
+}
+
+variable "ssl_certificate_domains" {
+  type    = list(string)
+  default = ["anupbpote.me"]
+}
+
+
+# firewall http 3000
+
+variable "firewall_name" {
+  type    = string
+  default = "health-lbc-webapp"
+}
+
+variable "firewall_protocol" {
+  type    = string
+  default = "tcp"
+}
+
+variable "firewall_ports" {
+  type    = list(string)
+  default = ["3000"]
+}
+
+variable "firewall_source_ranges" {
+  type    = list(string)
+  default = [
+    "35.191.0.0/16",
+    "130.211.0.0/22"
+  ]
+}
+
+variable "firewall_target_tags" {
+  type    = list(string)
+  default = ["csye6225"]
+}
+
+
+
+
+#PWD Variables
+
+variable "password_length" {
+  type    = number
+  default = 6
+}
+
+variable "special_characters" {
+  type    = bool
+  default = false
+}
+
+variable "lowercase_characters" {
+  type    = bool
+  default = true
+}
+
+
+
+
+
+
+
+# VPC map
+variable "vpcs" {
+  type = map(object({
+    project_id           = string
+    vpc_name             = string
+    webapp_subnet_name   = string
+    webapp_subnet_cidr   = string
+    db_subnet_name       = string
+    db_subnet_cidr       = string
+    network_default_name = string
+    instance_name_prefix = string
+  }))
+  description = "Map of VPC configurations"
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# # moduel LB
+
+# variable "lb_http_source" {
+#   type        = string
+#   description = "Source of the HTTP load balancer module"
+#   default     = "GoogleCloudPlatform/lb-http/google"
+# }
+
+# variable "lb_http_version" {
+#   type        = string
+#   description = "Version of the HTTP load balancer module"
+#   default     = "~> 9.0"
+# }
+
+# variable "lb_http_name" {
+#   type        = string
+#   description = "Name of the HTTP load balancer"
+#   default     = "dummy-http-lb"
+# }
+
+# variable "lb_http_target_tags" {
+#   type        = list(string)
+#   description = "Target tags for the HTTP load balancer"
+#   default     = ["csye6225"]
+# }
+
+
+
+
+
+# variable "lb_http_ssl" {
+#   type        = bool
+#   description = "Enable SSL for the HTTP load balancer"
+#   default     = true
+# }
+
+# variable "lb_http_http_forward" {
+#   type        = bool
+#   description = "Enable HTTP forwarding for the HTTP load balancer"
+#   default     = false
+# }
+
+# variable "lb_http_managed_ssl_certificate_domains" {
+#   type        = list(string)
+#   description = "Domains for managed SSL certificates for the HTTP load balancer"
+#   default     = ["anupbpote.me"]
+# }
 
 
 
@@ -649,22 +931,6 @@ variable "lb_http_managed_ssl_certificate_domains" {
 # }
 
 
-
-
-# VPC map
-variable "vpcs" {
-  type = map(object({
-    project_id           = string
-    vpc_name             = string
-    webapp_subnet_name   = string
-    webapp_subnet_cidr   = string
-    db_subnet_name       = string
-    db_subnet_cidr       = string
-    network_default_name = string
-    instance_name_prefix = string
-  }))
-  description = "Map of VPC configurations"
-}
 
 
 

@@ -83,6 +83,21 @@ Run the same TF commands as mentioned above in the terminal and check the VPC an
 - `google_cloudfunctions_function`: Deploys a Cloud Function to handle email verification and tracking of sent emails.
 - IAM policies, service account for Cloud Functions, Pub/Sub Subscription, and Pub/Sub Topic
 
+
+# Autoscaling Web Application
+
+- Utilized Terraform to set up a regional compute instance template matching the current VM deployment.
+- Configured a compute health check to monitor the `/healthz` endpoint in the web application.
+- Implemented a compute autoscaler to scale up instances when CPU usage exceeds 5%.
+- Created a regional compute instance group manager to manage the auto-scaling resources.
+- Updated firewall ingress rules to ensure that only the load balancer can access the endpoints on the virtual machines.
+
+# Load Balancer Setup
+
+- Established an external Application Load Balancer supporting HTTPS protocol.
+- Utilized Google-managed SSL certificates for SSL/TLS termination.
+- Ensured that APIs are accessible using HTTPS protocol on the default port 443.
+
 ## References
 
 1. [TF for each](https://developer.hashicorp.com/terraform/language/meta-arguments/for_each)
@@ -110,7 +125,6 @@ Run the same TF commands as mentioned above in the terminal and check the VPC an
    - Roles binding in GCP.
 
 
-
 9. [google_pubsub_topic](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/pubsub_topic)
    - Creates a Pub/Sub topic named "verify_email" for email verification.
 10. [google_pubsub_subscription](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/pubsub_subscription)
@@ -118,4 +132,9 @@ Run the same TF commands as mentioned above in the terminal and check the VPC an
 11. [google_cloudfunctions_function](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/cloudfunctions_function)
     - Deploys a Cloud Function to handle email verification and tracking of sent emails.
 
+12. [Terraform Documentation for google_compute_region_instance_template](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_region_instance_template)
+    - Refer to this documentation for setting up regional compute instance templates.
+
+13. [Terraform Documentation for google_compute_region_autoscaler](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_region_autoscaler)
+    - Explore this documentation for configuring compute autoscalers in regional instances.
    
