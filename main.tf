@@ -1,6 +1,20 @@
+# terraform {
+#   experiments = [module_variable_optional_attrs]
+# }
+
 terraform {
-  experiments = [module_variable_optional_attrs]
+  required_version = "1.7.3"
+
+  required_providers {
+    google = {
+      source  = "hashicorp/google"
+      version = ">= 3.50"
+    }
+  }
+
+  # experiments = [module_variable_optional_attrs]
 }
+
 
 
 provider "google" {
