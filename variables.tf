@@ -791,7 +791,7 @@ variable "firewall_ports" {
 }
 
 variable "firewall_source_ranges" {
-  type    = list(string)
+  type = list(string)
   default = [
     "35.191.0.0/16",
     "130.211.0.0/22"
@@ -853,7 +853,7 @@ variable "crypto_sql_key_name" {
 variable "rotation_period" {
   description = "Rotation period for the crypto key"
   type        = string
-  default     = "2592000s"  # 30 days in seconds
+  default     = "2592000s" # 30 days in seconds
 }
 
 variable "role" {

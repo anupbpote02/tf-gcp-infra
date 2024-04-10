@@ -1,6 +1,3 @@
-# terraform {
-#   experiments = [module_variable_optional_attrs]
-# }
 
 terraform {
   # required_version = "1.7.3"
@@ -15,18 +12,18 @@ terraform {
 
     google-beta = {
 
-    source  = "hashicorp/google-beta"
-    version = ">= 4.51.0"
+      source  = "hashicorp/google-beta"
+      version = ">= 4.51.0"
 
     }
 
     archive = {
 
-    source  = "hashicorp/archive"
-    version = ">= 2.4.2"
+      source  = "hashicorp/archive"
+      version = ">= 2.4.2"
 
     }
-    
+
   }
 
   # experiments = [module_variable_optional_attrs]
@@ -170,7 +167,7 @@ resource "google_project_iam_binding" "pubsub_binding" {
 #     echo "DB_PASSWORD=${google_sql_user.webapp_user.password}" | sudo tee -a .env
 #     echo "DB_HOST=${google_sql_database_instance.webapp_db_instance.ip_address[0].ip_address}" | sudo tee -a .env
 
-    
+
 #   SCRIPT
 
 
@@ -180,6 +177,7 @@ resource "google_project_iam_binding" "pubsub_binding" {
 # ---------------------------
 
 # Firewall for denying SSH
+# -------------------------
 resource "google_compute_firewall" "deny_ssh" {
   name    = var.deny_ssh_firewall_name
   network = google_compute_network.vpc_network.self_link
@@ -195,6 +193,7 @@ resource "google_compute_firewall" "deny_ssh" {
 
 
 # LB firewall
+# -------------
 
 resource "google_compute_firewall" "health_lbc_webapp" {
   name    = var.firewall_name #"health-lbc-webapp"
@@ -202,7 +201,7 @@ resource "google_compute_firewall" "health_lbc_webapp" {
 
   allow {
     protocol = var.firewall_protocol #"tcp"
-    ports    = var.firewall_ports #["3000"]
+    ports    = var.firewall_ports    #["3000"]
   }
 
   source_ranges = var.firewall_source_ranges #[ "35.191.0.0/16","130.211.0.0/22"]
@@ -213,12 +212,6 @@ resource "google_compute_firewall" "health_lbc_webapp" {
 
 
 
-# CloudSQL Instance
-# Private Network Configuration
-# resource "google_compute_network" "private_network" {
-
-#   name     = var.vpcs["csye-vpcc-test"].vpc_name
-# }
 
 resource "google_compute_global_address" "private_ip_address" {
 
@@ -258,9 +251,9 @@ resource "google_kms_key_ring" "webapp-keyring" {
 
 
 resource "google_project_service_identity" "gcp_sa_cloud_sql" {
-  provider =  google-beta
+  provider = google-beta
   service  = var.gcp_service_name #"sqladmin.googleapis.com"
-  project = var.project_id
+  project  = var.project_id
 }
 
 
@@ -268,10 +261,10 @@ resource "google_project_service_identity" "gcp_sa_cloud_sql" {
 
 resource "google_kms_crypto_key" "sql_key" {
   # provider = google-beta
-  name     = var.crypto_sql_key_name #"sql-crypto-key"
-  key_ring = google_kms_key_ring.webapp-keyring.id
-  rotation_period = var.rotation_period #"2592000s"  
-  purpose  = var.crypto_key_purpose #"ENCRYPT_DECRYPT"
+  name            = var.crypto_sql_key_name #"sql-crypto-key"
+  key_ring        = google_kms_key_ring.webapp-keyring.id
+  rotation_period = var.rotation_period    #"2592000s"  
+  purpose         = var.crypto_key_purpose #"ENCRYPT_DECRYPT"
 }
 
 
@@ -292,13 +285,8 @@ resource "google_kms_crypto_key_iam_binding" "crypto_key" {
 
 
 
-
-
-
-
-
-
 # CloudSQL Instance
+# ------------------
 resource "google_sql_database_instance" "webapp_db_instance" {
 
   name             = "private-instance-${random_id.db_name_suffix.hex}"
@@ -307,7 +295,7 @@ resource "google_sql_database_instance" "webapp_db_instance" {
 
   deletion_protection = var.db_ins_del_protection #false
   depends_on          = [google_service_networking_connection.private_vpc_connection]
-  
+
   encryption_key_name = google_kms_crypto_key.sql_key.id
   settings {
     tier              = var.db_instance_tier
@@ -321,7 +309,7 @@ resource "google_sql_database_instance" "webapp_db_instance" {
       enable_private_path_for_google_cloud_services = var.ipv4_enabled_pth #true
     }
     backup_configuration {
-      enabled            = var.backup_enabled #true
+      enabled            = var.backup_enabled     #true
       binary_log_enabled = var.binary_log_enabled #true
     }
   }
@@ -336,8 +324,8 @@ resource "google_sql_database" "webapp_database" {
 
 # Randomly generated password for CloudSQL User
 resource "random_password" "webapp_db_password" {
-  length  = var.password_length #6
-  special = var.special_characters #false
+  length  = var.password_length      #6
+  special = var.special_characters   #false
   lower   = var.lowercase_characters #true
 }
 
@@ -406,12 +394,7 @@ resource "google_project_iam_member" "cloud_function_invoker" {
   member  = "serviceAccount:${google_service_account.cloud_function_service_account.email}"
 }
 
-# permissions to the service account for Pub/Sub Publisher role
-# resource "google_project_iam_member" "pubsub_publisher" {
-#   project = var.project_id
-#   role    = "roles/pubsub.publisher"
-#   member  = "serviceAccount:${google_service_account.cloud_function_service_account.email}"
-# }
+
 
 # permissions to the service account for Cloud Run Invoker role
 resource "google_project_iam_member" "cloud_run_invoker" {
@@ -466,17 +449,17 @@ resource "google_pubsub_subscription" "tf_subscription" {
 
 
 resource "google_kms_crypto_key" "cloud_bucket_crypto_key" {
-  name        = var.crypto_bukt_key_name #"cloud-bucket-crypto-key"
-  key_ring    = google_kms_key_ring.webapp-keyring.id
-  purpose     = var.crypto_key_purpose #"ENCRYPT_DECRYPT"
-  rotation_period = var.rotation_period #"2592000s" 
- 
+  name            = var.crypto_bukt_key_name #"cloud-bucket-crypto-key"
+  key_ring        = google_kms_key_ring.webapp-keyring.id
+  purpose         = var.crypto_key_purpose #"ENCRYPT_DECRYPT"
+  rotation_period = var.rotation_period    #"2592000s" 
+
 }
 
 resource "google_kms_crypto_key_iam_binding" "cloud_bucket_crypto_key_binding" {
   crypto_key_id = google_kms_crypto_key.cloud_bucket_crypto_key.id
   role          = var.role #"roles/cloudkms.cryptoKeyEncrypterDecrypter"
-  
+
   members = [
     "serviceAccount:${var.svc_bukt_account_email}",
   ]
@@ -487,7 +470,7 @@ resource "google_kms_crypto_key_iam_binding" "cloud_bucket_crypto_key_binding" {
 
 # Create a Google Cloud Storage bucket
 resource "google_storage_bucket" "tf_bucket" {
-  name     = var.bucket_name #"cloud-bucket1"
+  name     = var.bucket_name     #"cloud-bucket1"
   location = var.bucket_location #"us-east1"  
   encryption {
     default_kms_key_name = google_kms_crypto_key.cloud_bucket_crypto_key.id
@@ -525,7 +508,7 @@ resource "google_cloudfunctions2_function" "tf_function" {
     entry_point = var.cloud_function_entry_point #"funcemail"
     source {
       storage_source {
-        bucket = google_storage_bucket.tf_bucket.name #data.google_storage_bucket.function_bucket.name
+        bucket = google_storage_bucket.tf_bucket.name                  #data.google_storage_bucket.function_bucket.name
         object = google_storage_bucket_object.function_zip_object.name #data.google_storage_bucket_object.function_zip.name
       }
     }
@@ -574,7 +557,7 @@ resource "google_cloudfunctions2_function" "tf_function" {
 resource "google_kms_crypto_key" "webapp-crypto-key" {
   name            = var.crypto_vm_key_name #"webapp-crypto-key"
   key_ring        = google_kms_key_ring.webapp-keyring.id
-  rotation_period = var.rotation_period #"2592000s"  
+  rotation_period = var.rotation_period    #"2592000s"  
   purpose         = var.crypto_key_purpose #"ENCRYPT_DECRYPT"
   # lifecycle {
   #   prevent_destroy = true
@@ -583,7 +566,7 @@ resource "google_kms_crypto_key" "webapp-crypto-key" {
 
 data "google_iam_policy" "kms_key_encrypt_decrypt" {
   binding {
-    role = var.role #"roles/cloudkms.cryptoKeyEncrypterDecrypter"
+    role    = var.role #"roles/cloudkms.cryptoKeyEncrypterDecrypter"
     members = ["serviceAccount:${var.svc_vm_account_email}"]
   }
 }
@@ -595,11 +578,6 @@ resource "google_kms_crypto_key_iam_policy" "crypto_key" {
 }
 
 # -----------VMinstances Key end-----------------
-
-
-
-
-
 
 
 
@@ -636,7 +614,7 @@ resource "google_compute_region_instance_template" "instance_template" {
     # type  = "pd-balanced"
     disk_size_gb = var.disk_size_gb #80
 
-      disk_encryption_key {
+    disk_encryption_key {
       kms_key_self_link = google_kms_crypto_key.webapp-crypto-key.id
     }
   }
@@ -645,7 +623,7 @@ resource "google_compute_region_instance_template" "instance_template" {
     network    = google_compute_network.vpc_network.self_link
     subnetwork = google_compute_subnetwork.webapp_subnet.name
     access_config {
-      
+
     }
 
     # network_tags = ["csye6225"]  
@@ -749,6 +727,141 @@ resource "google_compute_region_autoscaler" "inst_server_autoscaler" {
 }
 
 
+# LB
+#-----
+
+# Global Helathcheck
+# -------------------------------
+resource "google_compute_health_check" "global_health_check" {
+  name                = var.health_check_name_ghc   #"health-check-for-lb"
+  check_interval_sec  = var.check_interval_sec_ghc  #25
+  healthy_threshold   = var.healthy_threshold_ghc   #3
+  unhealthy_threshold = var.unhealthy_threshold_ghc #3
+  timeout_sec         = var.timeout_sec_ghc         #20
+  http_health_check {
+    port               = var.http_port_ghc          #3000
+    port_specification = var.port_specification_ghc #"USE_FIXED_PORT"
+    proxy_header       = var.proxy_header_ghc       #"NONE"
+    request_path       = var.request_path_ghc       #"/healthz"
+
+  }
+}
+
+# Backend LB
+# -------------------------------
+resource "google_compute_backend_service" "lb_backend_service" {
+  name                  = var.backend_service_name #"lb-backend"
+  health_checks         = [google_compute_health_check.global_health_check.id]
+  load_balancing_scheme = var.load_balancing_scheme #"EXTERNAL"
+  port_name             = var.port_name             #"appport"
+  protocol              = var.protocol              #"HTTP"
+  timeout_sec           = var.timeout_sec_bks       #30
+  backend {
+    group           = google_compute_region_instance_group_manager.inst_server.instance_group
+    balancing_mode  = var.balancing_mode  #"UTILIZATION"
+    capacity_scaler = var.capacity_scaler #1.0
+    max_utilization = var.max_utilization #0.8
+  }
+
+}
+
+resource "google_compute_url_map" "url_map" {
+  name            = var.url_map_name #"lb-url-map"
+  default_service = google_compute_backend_service.lb_backend_service.id
+
+}
+
+# https proxy
+# -------------------------------
+resource "google_compute_target_https_proxy" "https_proxy" {
+  name             = var.https_proxy_name #"https-proxy-lb"
+  url_map          = google_compute_url_map.url_map.id
+  project          = var.project_id
+  provider         = google-beta
+  ssl_certificates = [google_compute_managed_ssl_certificate.ssl_certificate.name]
+  depends_on       = [google_compute_managed_ssl_certificate.ssl_certificate]
+}
+
+# forwarding rule
+# -------------------------------
+resource "google_compute_global_forwarding_rule" "forwarding_rule_proxy" {
+  name                  = var.forwarding_rule_name #"https-forward-rule"
+  ip_protocol           = var.ip_protocol          #"TCP"
+  load_balancing_scheme = var.load_balancing_fr    #"EXTERNAL"
+  port_range            = var.port_range           #"443"
+  target                = google_compute_target_https_proxy.https_proxy.self_link
+  # ip_address = google_compute_global_address.global_address_for_lb.self_link
+}
+
+# ssl certificate
+# -------------------------------
+resource "google_compute_managed_ssl_certificate" "ssl_certificate" {
+  provider = google-beta
+  name     = var.ssl_certificate_name #"google-ssl"
+  project  = var.project_id
+  managed {
+    domains = var.ssl_certificate_domains #["anupbpote.me"]
+  }
+
+}
+
+# data google_compute_global_address "data_compute_address"{
+#   name = google_compute_global_address.global_address_for_lb.name
+# }
+
+# dns record set
+# -----------------
+resource "google_dns_record_set" "recordmap" {
+  name         = var.dns_record_name
+  type         = var.dns_record_type
+  ttl          = var.dns_record_ttl
+  managed_zone = data.google_dns_managed_zone.existing_my_zone.name
+  # depends_on   = [module.gce-lb-http]
+
+  rrdatas = [google_compute_global_forwarding_rule.forwarding_rule_proxy.ip_address]
+}
+
+
+# # Firewall for 3000 http
+# ------------------------
+resource "google_compute_firewall" "custom_port_firewall" {
+  name    = var.webapp_firewall_name
+  network = google_compute_network.vpc_network.self_link
+
+  allow {
+    protocol = var.webapp_firewall_protocols[0]
+    ports    = var.webapp_firewall_ports
+  }
+
+  source_ranges = [google_compute_global_forwarding_rule.forwarding_rule_proxy.ip_address]
+  target_tags   = var.instance_tags
+}
+
+
+
+# ------------------------
+# ------------------------
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 # moduel for LB
 
 # module "gce-lb-http" {
@@ -810,144 +923,23 @@ resource "google_compute_region_autoscaler" "inst_server_autoscaler" {
 # resource "google_compute_global_address" "global_address_for_lb" {
 #   name= var.global_address_name #"ip-for-lb"
 #   ip_version = var.ip_version #"IPV4"
-  
+
 # }
 
-# Global Helathcheck
-# -------------------------------
-resource "google_compute_health_check" "global_health_check" {
-  name = var.health_check_name_ghc #"health-check-for-lb"
-  check_interval_sec = var.check_interval_sec_ghc #25
-  healthy_threshold = var.healthy_threshold_ghc #3
-  unhealthy_threshold = var.unhealthy_threshold_ghc #3
-  timeout_sec = var.timeout_sec_ghc #20
-  http_health_check {
-    port = var.http_port_ghc #3000
-    port_specification = var.port_specification_ghc #"USE_FIXED_PORT"
-    proxy_header = var.proxy_header_ghc #"NONE"
-    request_path = var.request_path_ghc #"/healthz"
-    
-  }
-}
 
-# Backend LB
-# -------------------------------
-resource "google_compute_backend_service" "lb_backend_service" {
-  name = var.backend_service_name #"lb-backend"
-  health_checks = [google_compute_health_check.global_health_check.id]
-  load_balancing_scheme = var.load_balancing_scheme #"EXTERNAL"
-  port_name = var.port_name #"appport"
-  protocol = var.protocol #"HTTP"
-  timeout_sec = var.timeout_sec_bks #30
-  backend {
-    group = google_compute_region_instance_group_manager.inst_server.instance_group
-    balancing_mode = var.balancing_mode #"UTILIZATION"
-    capacity_scaler = var.capacity_scaler #1.0
-    max_utilization = var.max_utilization #0.8
-  }
-  
-}
 
-resource "google_compute_url_map" "url_map" {
-  name = var.url_map_name #"lb-url-map"
-  default_service = google_compute_backend_service.lb_backend_service.id
-  
-}
-
-# https proxy
-# -------------------------------
-resource "google_compute_target_https_proxy" "https_proxy" {
-  name = var.https_proxy_name #"https-proxy-lb"
-  url_map = google_compute_url_map.url_map.id
-  project = var.project_id
-  provider = google-beta
-  ssl_certificates = [google_compute_managed_ssl_certificate.ssl_certificate.name]
-  depends_on = [ google_compute_managed_ssl_certificate.ssl_certificate ]
-}
-
-# forwarding rule
-# -------------------------------
-resource "google_compute_global_forwarding_rule" "forwarding_rule_proxy" {
-  name= var.forwarding_rule_name #"https-forward-rule"
-  ip_protocol = var.ip_protocol #"TCP"
-  load_balancing_scheme = var.load_balancing_fr #"EXTERNAL"
-  port_range = var.port_range #"443"
-  target = google_compute_target_https_proxy.https_proxy.self_link
-  # ip_address = google_compute_global_address.global_address_for_lb.self_link
-}
-
-# ssl certificate
-# -------------------------------
-resource "google_compute_managed_ssl_certificate" "ssl_certificate" {
-  provider = google-beta
-  name = var.ssl_certificate_name #"google-ssl"
-  project = var.project_id
-  managed {
-    domains = var.ssl_certificate_domains #["anupbpote.me"]
-  }
-  
-}
-
-# data google_compute_global_address "data_compute_address"{
-#   name = google_compute_global_address.global_address_for_lb.name
+# permissions to the service account for Pub/Sub Publisher role
+# resource "google_project_iam_member" "pubsub_publisher" {
+#   project = var.project_id
+#   role    = "roles/pubsub.publisher"
+#   member  = "serviceAccount:${google_service_account.cloud_function_service_account.email}"
 # }
 
-# dns record set
-# -------------------------------
-resource "google_dns_record_set" "recordmap" {
-  name         = var.dns_record_name
-  type         = var.dns_record_type
-  ttl          = var.dns_record_ttl
-  managed_zone = data.google_dns_managed_zone.existing_my_zone.name
-  # depends_on   = [module.gce-lb-http]
+# CloudSQL Instance
+# Private Network Configuration
+# resource "google_compute_network" "private_network" {
 
-  rrdatas = [google_compute_global_forwarding_rule.forwarding_rule_proxy.ip_address] 
-}
-
-
-# # Firewall for 3000 http
-resource "google_compute_firewall" "custom_port_firewall" {
-  name    = var.webapp_firewall_name
-  network = google_compute_network.vpc_network.self_link
-
-  allow {
-    protocol = var.webapp_firewall_protocols[0]
-    ports    = var.webapp_firewall_ports
-  }
-
-  source_ranges = [google_compute_global_forwarding_rule.forwarding_rule_proxy.ip_address]
-  target_tags   = var.instance_tags
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+#   name     = var.vpcs["csye-vpcc-test"].vpc_name
+# }
 
 
