@@ -948,6 +948,11 @@ variable "private_ip_prefix_length" {
 }
 
 
+variable "svc_networking_service" {
+  description = "Service networking service to connect to"
+  type        = string
+  default     = "servicenetworking.googleapis.com"
+}
 
 
 # -----------------------------------------
