@@ -79,10 +79,6 @@ resource "google_compute_subnetwork" "db_subnet" {
 
 
 
-
-
-
-
 # Creating service account for log and monitoring
 resource "google_service_account" "logging_sa" {
   account_id   = var.logging_sa_account_id
@@ -125,61 +121,63 @@ resource "google_project_iam_binding" "pubsub_binding" {
 
 
 
-# Compute engine instance
-resource "google_compute_instance" "webapp_instance" {
-  name                      = var.vpcs["csye-vpcc-test"].instance_name_prefix
-  machine_type              = var.machine_type
-  zone                      = var.zone
-  allow_stopping_for_update = true
+# Compute engine instance 
+# # ------------------------
+# resource "google_compute_instance" "webapp_instance" {
+#   name                      = var.vpcs["csye-vpcc-test"].instance_name_prefix
+#   machine_type              = var.machine_type
+#   zone                      = var.zone
+#   allow_stopping_for_update = true
 
-  boot_disk {
-    initialize_params {
-      image = var.boot_disk_image
-      type  = var.boot_disk_type
-      size  = var.boot_disk_size
-    }
-  }
+#   boot_disk {
+#     initialize_params {
+#       image = var.boot_disk_image
+#       type  = var.boot_disk_type
+#       size  = var.boot_disk_size
+#     }
+#   }
 
-  network_interface {
-    network    = google_compute_network.vpc_network.self_link
-    subnetwork = google_compute_subnetwork.webapp_subnet.name
-    access_config {
+#   network_interface {
+#     network    = google_compute_network.vpc_network.self_link
+#     subnetwork = google_compute_subnetwork.webapp_subnet.name
+#     access_config {
 
-    }
-  }
+#     }
+#   }
 
-  service_account {
-    email  = google_service_account.logging_sa.email
-    scopes = var.service_account_scopes
+#   service_account {
+#     email  = google_service_account.logging_sa.email
+#     scopes = var.service_account_scopes
 
-  }
+#   }
 
-  tags = var.instance_tags
+#   tags = var.instance_tags
 
-  metadata_startup_script = <<-SCRIPT
-    #!/bin/bash
+#   metadata_startup_script = <<-SCRIPT
+#     #!/bin/bash
 
-    # Get into the folder of webapp
-    # # Step 0: Get into the folder of webapp
-    echo "Step 0: Get into the folder of webapp"
-    cd /opt/webapp-main/
+#     # Get into the folder of webapp
+#     # # Step 0: Get into the folder of webapp
+#     echo "Step 0: Get into the folder of webapp"
+#     cd /opt/webapp-main/
 
 
-    # Get CloudSQL instance connection details from metadata server
-    # # Step 1: Create the .env file
-    echo "Step 1: Creating  the .env file"
-    echo "DB_NAME=${google_sql_database.webapp_database.name}" | sudo tee -a .env
-    echo "DB_USER=${google_sql_user.webapp_user.name}" | sudo tee -a .env
-    echo "DB_PASSWORD=${google_sql_user.webapp_user.password}" | sudo tee -a .env
-    echo "DB_HOST=${google_sql_database_instance.webapp_db_instance.ip_address[0].ip_address}" | sudo tee -a .env
+#     # Get CloudSQL instance connection details from metadata server
+#     # # Step 1: Create the .env file
+#     echo "Step 1: Creating  the .env file"
+#     echo "DB_NAME=${google_sql_database.webapp_database.name}" | sudo tee -a .env
+#     echo "DB_USER=${google_sql_user.webapp_user.name}" | sudo tee -a .env
+#     echo "DB_PASSWORD=${google_sql_user.webapp_user.password}" | sudo tee -a .env
+#     echo "DB_HOST=${google_sql_database_instance.webapp_db_instance.ip_address[0].ip_address}" | sudo tee -a .env
 
     
-  SCRIPT
+#   SCRIPT
 
 
-}
+# }
 
-
+# Compute engine instance end 
+# ---------------------------
 
 # Firewall for denying SSH
 resource "google_compute_firewall" "deny_ssh" {
@@ -227,7 +225,7 @@ resource "google_compute_global_address" "private_ip_address" {
   name          = var.private_ip_address_name
   purpose       = var.private_ip_address_purpose
   address_type  = var.private_ip_address_type
-  prefix_length = 24
+  prefix_length = var.private_ip_prefix_length #24
   network       = google_compute_network.vpc_network.id
 }
 
@@ -239,8 +237,66 @@ resource "google_service_networking_connection" "private_vpc_connection" {
 }
 
 resource "random_id" "db_name_suffix" {
-  byte_length = 4
+  byte_length = var.random_id_byte_length #4
 }
+
+
+
+
+# -------key ring----------------
+
+resource "random_id" "key_ring_suffix" {
+  byte_length = var.random_id_byte_length #4
+}
+
+resource "google_kms_key_ring" "webapp-keyring" {
+  name     = "webapp-keyring-${random_id.key_ring_suffix.hex}"
+  location = var.key_ring_location #"us-east1"
+}
+
+# -------Key Ring----------------
+
+
+resource "google_project_service_identity" "gcp_sa_cloud_sql" {
+  provider =  google-beta
+  service  = var.gcp_service_name #"sqladmin.googleapis.com"
+  project = var.project_id
+}
+
+
+# ---------SQL Key start-------------------
+
+resource "google_kms_crypto_key" "sql_key" {
+  # provider = google-beta
+  name     = var.crypto_sql_key_name #"sql-crypto-key"
+  key_ring = google_kms_key_ring.webapp-keyring.id
+  rotation_period = var.rotation_period #"2592000s"  
+  purpose  = var.crypto_key_purpose #"ENCRYPT_DECRYPT"
+}
+
+
+
+resource "google_kms_crypto_key_iam_binding" "crypto_key" {
+  provider      = google-beta
+  crypto_key_id = google_kms_crypto_key.sql_key.id
+  role          = var.role #"roles/cloudkms.cryptoKeyEncrypterDecrypter"
+
+  members = [
+    "serviceAccount:${google_project_service_identity.gcp_sa_cloud_sql.email}",
+  ]
+}
+
+
+# ------------SQL Key end-----------------
+
+
+
+
+
+
+
+
+
 
 # CloudSQL Instance
 resource "google_sql_database_instance" "webapp_db_instance" {
@@ -251,7 +307,8 @@ resource "google_sql_database_instance" "webapp_db_instance" {
 
   deletion_protection = var.db_ins_del_protection #false
   depends_on          = [google_service_networking_connection.private_vpc_connection]
-
+  
+  encryption_key_name = google_kms_crypto_key.sql_key.id
   settings {
     tier              = var.db_instance_tier
     availability_type = var.db_instance_availability_type
@@ -387,16 +444,70 @@ resource "google_pubsub_subscription" "tf_subscription" {
 
 }
 
-# Data block to reference existing Google Cloud Storage bucket
-data "google_storage_bucket" "function_bucket" {
-  name = var.function_bucket_name #"verify-bucket6"
+
+# -------------Bucket comment---------------------
+# # Data block to reference existing Google Cloud Storage bucket
+# data "google_storage_bucket" "function_bucket" {
+#   name = var.function_bucket_name #"verify-bucket6"
+# }
+
+# # Data block to reference the ZIP file object within the bucket
+# data "google_storage_bucket_object" "function_zip" {
+#   name   = var.function_zip_name #"function-source.zip"
+#   bucket = data.google_storage_bucket.function_bucket.name
+# }
+
+# -------------Bucket comment---------------------
+
+
+
+# -----------Bucket Key-----------------
+
+
+
+resource "google_kms_crypto_key" "cloud_bucket_crypto_key" {
+  name        = var.crypto_bukt_key_name #"cloud-bucket-crypto-key"
+  key_ring    = google_kms_key_ring.webapp-keyring.id
+  purpose     = var.crypto_key_purpose #"ENCRYPT_DECRYPT"
+  rotation_period = var.rotation_period #"2592000s" 
+ 
 }
 
-# Data block to reference the ZIP file object within the bucket
-data "google_storage_bucket_object" "function_zip" {
-  name   = var.function_zip_name #"function-source.zip"
-  bucket = data.google_storage_bucket.function_bucket.name
+resource "google_kms_crypto_key_iam_binding" "cloud_bucket_crypto_key_binding" {
+  crypto_key_id = google_kms_crypto_key.cloud_bucket_crypto_key.id
+  role          = var.role #"roles/cloudkms.cryptoKeyEncrypterDecrypter"
+  
+  members = [
+    "serviceAccount:${var.svc_bukt_account_email}",
+  ]
 }
+
+#service-444606147206@gs-project-accounts.iam.gserviceaccount.com
+# -------------------------------------------------
+
+# Create a Google Cloud Storage bucket
+resource "google_storage_bucket" "tf_bucket" {
+  name     = var.bucket_name #"cloud-bucket1"
+  location = var.bucket_location #"us-east1"  
+  encryption {
+    default_kms_key_name = google_kms_crypto_key.cloud_bucket_crypto_key.id
+  }
+}
+
+# Upload the ZIP file to the Google Cloud Storage bucket
+resource "google_storage_bucket_object" "function_zip_object" {
+  name   = var.object_name #"function-source.zip"
+  bucket = google_storage_bucket.tf_bucket.name
+  source = var.source_path #"C:/Users/anupb/Videos/function-source.zip"  
+
+  # this object depends on the creation of the bucket
+  depends_on = [google_storage_bucket.tf_bucket]
+}
+
+
+
+# -------------Bucket Key end---------------------------
+
 
 
 
@@ -407,15 +518,15 @@ resource "google_cloudfunctions2_function" "tf_function" {
   location    = var.region
   description = var.cloud_function_description #"Cloud Function triggered by Pub/Sub"
 
-
+  depends_on = [google_storage_bucket.tf_bucket, google_storage_bucket_object.function_zip_object]
 
   build_config {
     runtime     = var.cloud_function_runtime     #"nodejs20"
     entry_point = var.cloud_function_entry_point #"funcemail"
     source {
       storage_source {
-        bucket = data.google_storage_bucket.function_bucket.name
-        object = data.google_storage_bucket_object.function_zip.name
+        bucket = google_storage_bucket.tf_bucket.name #data.google_storage_bucket.function_bucket.name
+        object = google_storage_bucket_object.function_zip_object.name #data.google_storage_bucket_object.function_zip.name
       }
     }
   }
@@ -448,11 +559,56 @@ resource "google_cloudfunctions2_function" "tf_function" {
 
 }
 
-# # cloud func end-------------------
+# # ------------cloud func end-------------------
+
+
+
+
+
+
+
+# -----------VMinstances Key-----------------
+
+
+
+resource "google_kms_crypto_key" "webapp-crypto-key" {
+  name            = var.crypto_vm_key_name #"webapp-crypto-key"
+  key_ring        = google_kms_key_ring.webapp-keyring.id
+  rotation_period = var.rotation_period #"2592000s"  
+  purpose         = var.crypto_key_purpose #"ENCRYPT_DECRYPT"
+  # lifecycle {
+  #   prevent_destroy = true
+  # }
+}
+
+data "google_iam_policy" "kms_key_encrypt_decrypt" {
+  binding {
+    role = var.role #"roles/cloudkms.cryptoKeyEncrypterDecrypter"
+    members = ["serviceAccount:${var.svc_vm_account_email}"]
+  }
+}
+
+# service-444606147206@compute-system.iam.gserviceaccount.com
+resource "google_kms_crypto_key_iam_policy" "crypto_key" {
+  crypto_key_id = google_kms_crypto_key.webapp-crypto-key.id
+  policy_data   = data.google_iam_policy.kms_key_encrypt_decrypt.policy_data
+}
+
+# -----------VMinstances Key end-----------------
+
+
+
+
+
+
+
+
+
 
 
 
 # Autoscaler, instance group and LB
+# ----------------------------------
 
 
 data "google_compute_image" "webapp_image" {
@@ -461,7 +617,8 @@ data "google_compute_image" "webapp_image" {
 }
 
 
-# regional autoscaler
+# regional instance template
+# ---------------------------
 
 resource "google_compute_region_instance_template" "instance_template" {
   name                 = var.instance_template_name        #"instance-template-6"
@@ -478,18 +635,20 @@ resource "google_compute_region_instance_template" "instance_template" {
     source_image = data.google_compute_image.webapp_image.self_link
     # type  = "pd-balanced"
     disk_size_gb = var.disk_size_gb #80
-    # auto_delete  = true
-    # boot         = true
+
+      disk_encryption_key {
+      kms_key_self_link = google_kms_crypto_key.webapp-crypto-key.id
+    }
   }
 
   network_interface {
     network    = google_compute_network.vpc_network.self_link
     subnetwork = google_compute_subnetwork.webapp_subnet.name
     access_config {
-      // Add access config details if needed
+      
     }
 
-    # network_tags = ["csye6225"]  # Add the network tag here
+    # network_tags = ["csye6225"]  
   }
 
   # scheduling {
@@ -527,7 +686,8 @@ resource "google_compute_region_instance_template" "instance_template" {
   }
 }
 
-
+# regional health check
+# ---------------------------
 resource "google_compute_region_health_check" "region_health" {
   name                = var.region_health_name  #"region-health-check"
   check_interval_sec  = var.check_interval_sec  #5
@@ -541,6 +701,8 @@ resource "google_compute_region_health_check" "region_health" {
   }
 }
 
+# regional instance group manager
+# -------------------------------
 resource "google_compute_region_instance_group_manager" "inst_server" {
   name = var.instance_group_manager_name #"instance-group-611" 
 
@@ -568,6 +730,8 @@ resource "google_compute_region_instance_group_manager" "inst_server" {
   }
 }
 
+# regional autoscaler
+# -------------------------------
 resource "google_compute_region_autoscaler" "inst_server_autoscaler" {
   name   = var.autoscaler_name   #"app-server-autoscaler"
   region = var.autoscaler_region #"us-east1"
@@ -643,12 +807,14 @@ resource "google_compute_region_autoscaler" "inst_server_autoscaler" {
 
 
 
-resource "google_compute_global_address" "global_address_for_lb" {
-  name= var.global_address_name #"ip-for-lb"
-  ip_version = var.ip_version #"IPV4"
+# resource "google_compute_global_address" "global_address_for_lb" {
+#   name= var.global_address_name #"ip-for-lb"
+#   ip_version = var.ip_version #"IPV4"
   
-}
+# }
 
+# Global Helathcheck
+# -------------------------------
 resource "google_compute_health_check" "global_health_check" {
   name = var.health_check_name_ghc #"health-check-for-lb"
   check_interval_sec = var.check_interval_sec_ghc #25
@@ -664,6 +830,8 @@ resource "google_compute_health_check" "global_health_check" {
   }
 }
 
+# Backend LB
+# -------------------------------
 resource "google_compute_backend_service" "lb_backend_service" {
   name = var.backend_service_name #"lb-backend"
   health_checks = [google_compute_health_check.global_health_check.id]
@@ -686,6 +854,8 @@ resource "google_compute_url_map" "url_map" {
   
 }
 
+# https proxy
+# -------------------------------
 resource "google_compute_target_https_proxy" "https_proxy" {
   name = var.https_proxy_name #"https-proxy-lb"
   url_map = google_compute_url_map.url_map.id
@@ -695,6 +865,8 @@ resource "google_compute_target_https_proxy" "https_proxy" {
   depends_on = [ google_compute_managed_ssl_certificate.ssl_certificate ]
 }
 
+# forwarding rule
+# -------------------------------
 resource "google_compute_global_forwarding_rule" "forwarding_rule_proxy" {
   name= var.forwarding_rule_name #"https-forward-rule"
   ip_protocol = var.ip_protocol #"TCP"
@@ -704,7 +876,8 @@ resource "google_compute_global_forwarding_rule" "forwarding_rule_proxy" {
   # ip_address = google_compute_global_address.global_address_for_lb.self_link
 }
 
-
+# ssl certificate
+# -------------------------------
 resource "google_compute_managed_ssl_certificate" "ssl_certificate" {
   provider = google-beta
   name = var.ssl_certificate_name #"google-ssl"
@@ -719,6 +892,8 @@ resource "google_compute_managed_ssl_certificate" "ssl_certificate" {
 #   name = google_compute_global_address.global_address_for_lb.name
 # }
 
+# dns record set
+# -------------------------------
 resource "google_dns_record_set" "recordmap" {
   name         = var.dns_record_name
   type         = var.dns_record_type
@@ -776,207 +951,3 @@ resource "google_compute_firewall" "custom_port_firewall" {
 
 
 
-
-# # --------------------------------------------
-
-# # provider "google" {
-# #   credentials = file(var.credentials_file)
-# #   project     = var.project_id
-# #   region      = var.region
-# # }
-
-# # # Multiple VPC's in the same state file logic
-# # resource "google_compute_network" "vpc_network" {
-# #   for_each               = var.vpcs
-# #   project                = each.value.project_id
-# #   name                   = each.value.vpc_name
-# #   auto_create_subnetworks = false
-# #   routing_mode           = var.routing_mode 
-# #   delete_default_routes_on_create = true
-# # }
-
-
-# # resource "google_compute_route" "default" {
-# #   for_each      = var.vpcs
-# #   name          = each.value.network_default_name
-# #   network       = google_compute_network.vpc_network[each.key].name
-# #   dest_range    = var.route_dest_range
-# #   next_hop_gateway = var.route_next_hop_gateway
-# #   priority      = 1000
-# # }
-
-# # resource "google_compute_subnetwork" "webapp_subnet" {
-# #   for_each        = var.vpcs
-# #   name            = each.value.webapp_subnet_name
-# #   network         = google_compute_network.vpc_network[each.key].name
-# #   ip_cidr_range    = each.value.webapp_subnet_cidr
-# #   region          = var.region
-# # }
-
-# # resource "google_compute_subnetwork" "db_subnet" {
-# #   for_each        = var.vpcs
-# #   name            = each.value.db_subnet_name
-# #   network         = google_compute_network.vpc_network[each.key].name
-# #   ip_cidr_range    = each.value.db_subnet_cidr
-# #   region          = var.region
-# # }
-
-
-
-
-
-# # # Retrieve VPC information
-# # # data "google_compute_network" "vpc_network" {
-# # #   for_each = var.vpcs
-# # #   name     = each.value.vpc_name
-# # # }
-
-
-
-# # # Compute engine instance
-# # resource "google_compute_instance" "webapp_instance" {
-# #   for_each     = var.vpcs
-# #   name         = "${each.value.instance_name_prefix}"
-# #   machine_type = var.machine_type
-# #   zone         = var.zone
-
-
-# #   boot_disk {
-# #     initialize_params {
-# #       image = var.boot_disk_image  
-# #       type  = var.boot_disk_type
-# #       size  = var.boot_disk_size
-# #     }
-# #   }
-
-# #   network_interface {
-# #     network = google_compute_network.vpc_network[each.key].self_link
-# #     # Using webapp_subnet for this VPC
-# #     subnetwork = google_compute_subnetwork.webapp_subnet[each.key].name  
-# #     access_config {
-
-# #     }
-# #   }
-
-# #   tags = var.instance_tags
-# # }
-
-
-# # # firewall for 3000
-# # resource "google_compute_firewall" "custom_port_firewall" {
-# #   for_each = var.vpcs
-
-# #   name    = "http-web-custom-${each.key}"  
-# #   network = google_compute_network.vpc_network[each.key].self_link
-
-# #   allow {
-# #     protocol = var.webapp_firewall_protocols[0]
-# #    # application port
-# #     ports    = var.webapp_firewall_ports
-
-# #   }
-
-# #   source_ranges = var.webapp_firewall_source_ranges
-# #   # Target instance tag
-# #   target_tags   = var.instance_tags  
-
-
-# # }
-
-# # #firewall for denying ssh
-# # resource "google_compute_firewall" "deny-ssh" {
-# #   for_each = var.vpcs
-
-# #   name    = "deny-ssh-${each.key}"
-# #   network = google_compute_network.vpc_network[each.key].self_link
-
-# #   deny {
-# #     protocol = var.ssh_firewall_protocols[0]
-# #     ports    = var.ssh_firewall_ports  # SSH port
-# #   }
-# #  # Deny traffic from the internet
-# #   source_ranges = var.ssh_firewall_source_ranges
-# #   # Target instances tag  
-# #   target_tags   = var.instance_tags  
-# # }
-
-
-# # ---------------------------------------------
-# # Single VPC in the same state file logic
-
-# # resource "google_compute_network" "vpc_network" {
-# #   project                 = var.project_id
-# #   name                    = var.vpc_name
-# #   auto_create_subnetworks = false
-# #   routing_mode            = "REGIONAL"
-# #   delete_default_routes_on_create = true
-
-# # }
-
-# # resource "google_compute_subnetwork" "webapp_subnet" {
-# #   name          = var.webapp_subnet_name
-# #   network       = google_compute_network.vpc_network.name
-# #   ip_cidr_range = var.webapp_subnet_cidr
-# #   region        = var.region
-# # }
-
-# # resource "google_compute_subnetwork" "db_subnet" {
-# #   name          = var.db_subnet_name
-# #   network       = google_compute_network.vpc_network.name
-# #   ip_cidr_range = var.db_subnet_cidr
-# #   region        = var.region
-# # }
-
-
-
-
-
-# ----------------------
-
-
-
-
-
-
-
-
-
-# resource "google_compute_firewall" "egress_vpc_connector_to_vpc_network" {
-#   name    = "egress-from-vpc-connector"
-#   network = google_compute_network.vpc_network.name
-#    direction = "EGRESS"
-#   allow {
-#      protocol = "all"
-
-#     # protocol = "tcp"
-#     # ports    = ["3306","8080"]
-#   }
-
-#   
-#   source_ranges = [google_vpc_access_connector.connector.ip_cidr_range]
-#   destination_ranges = [google_sql_database_instance.webapp_db_instance.ip_address[0].ip_address]
-#  
-#   # target_tags = [var.instance_tags]
-
-#   
-# }
-
-# resource "google_compute_firewall" "ingress_vpc_connector_to_vpc_network" {
-#   name    = "ingress-from-vpc-connector"
-#   network = google_compute_network.vpc_network.name
-
-#   allow {
-#      protocol = "all"
-
-#     # protocol = "tcp"
-#     # ports    = ["3306","8080"]
-#   }
-
-#   
-#   source_ranges = [google_vpc_access_connector.connector.ip_cidr_range]
-#   destination_ranges = [google_sql_database_instance.webapp_db_instance.ip_address[0].ip_address]
-#   
-#   # target_tags = [var.instance_tags]
-
-#   
-# }

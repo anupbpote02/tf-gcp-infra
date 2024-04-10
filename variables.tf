@@ -824,11 +824,133 @@ variable "lowercase_characters" {
 }
 
 
+# -----Keys variables---------------
+
+variable "key_ring_location" {
+  description = "Location for the key ring"
+  type        = string
+  default     = "us-east1"
+}
+
+
+
+variable "gcp_service_name" {
+  description = "Name of the Google Cloud service"
+  type        = string
+  default     = "sqladmin.googleapis.com"
+}
+
+
+
+# -------SQL key ----------
+
+variable "crypto_sql_key_name" {
+  description = "Name of the KMS crypto key"
+  type        = string
+  default     = "sql-crypto-key"
+}
+
+variable "rotation_period" {
+  description = "Rotation period for the crypto key"
+  type        = string
+  default     = "2592000s"  # 30 days in seconds
+}
+
+variable "role" {
+  description = "IAM role for the crypto key"
+  type        = string
+  default     = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
+}
+
+variable "crypto_key_purpose" {
+  description = "Purpose of the KMS crypto key"
+  type        = string
+  default     = "ENCRYPT_DECRYPT"
+}
+
+
+# ---------------buckt key---------
+
+
+variable "crypto_bukt_key_name" {
+  description = "Name of the KMS crypto key"
+  type        = string
+  default     = "cloud-bucket-crypto-key"
+}
+
+
+
+variable "svc_bukt_account_email" {
+  description = "Email of the service account"
+  type        = string
+  default     = "service-444606147206@gs-project-accounts.iam.gserviceaccount.com"
+}
 
 
 
 
 
+
+variable "bucket_name" {
+  description = "Name of the Google Cloud Storage bucket"
+  type        = string
+  default     = "cloud-bucket196"
+}
+
+variable "bucket_location" {
+  description = "Location for the Google Cloud Storage bucket"
+  type        = string
+  default     = "us-east1"
+}
+
+
+variable "object_name" {
+  description = "Name of the Google Cloud Storage object"
+  type        = string
+  default     = "function-source.zip"
+}
+
+variable "source_path" {
+  description = "Local path to the source file to be uploaded"
+  type        = string
+  default     = "C:/Users/anupb/Videos/function-source.zip"
+}
+
+
+# -----------VM Key-----------------------
+
+variable "crypto_vm_key_name" {
+  description = "Name of the KMS crypto key"
+  type        = string
+  default     = "webapp-crypto-key"
+}
+
+
+variable "svc_vm_account_email" {
+  description = "Email of the service account for the VM"
+  type        = string
+  default     = "service-444606147206@compute-system.iam.gserviceaccount.com"
+}
+
+# ------------------------------------
+
+
+variable "random_id_byte_length" {
+  description = "Byte length for the random ID"
+  type        = number
+  default     = 4
+}
+
+variable "private_ip_prefix_length" {
+  description = "Prefix length of the private IP address"
+  type        = number
+  default     = 24
+}
+
+
+
+
+# -----------------------------------------
 # VPC map
 variable "vpcs" {
   type = map(object({
@@ -860,6 +982,14 @@ variable "vpcs" {
 
 
 
+
+
+
+# variable "gcp_service_provider" {
+#   description = "Provider for the Google Cloud service identity"
+#   type        = string
+#   default     = "google-beta"
+# }
 
 # # moduel LB
 
