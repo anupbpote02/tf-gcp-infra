@@ -98,6 +98,17 @@ Run the same TF commands as mentioned above in the terminal and check the VPC an
 - Utilized Google-managed SSL certificates for SSL/TLS termination.
 - Ensured that APIs are accessible using HTTPS protocol on the default port 443.
 
+# Cloud Key Management Service (CMEK)
+
+- Enabled the Google Cloud Key Management Service API.
+
+## Usage
+
+- Created a Key Ring in the region where i deploy my resources.
+- Created separate Customer-managed encryption keys (CMEK) for Virtual Machines, CloudSQL Instances, and Cloud Storage Buckets.
+- Created CMEK with a 30-day rotation period.
+- Used Customer-managed encryption keys (CMEK) when launching resources in Terraform.
+
 ## References
 
 1. [TF for each](https://developer.hashicorp.com/terraform/language/meta-arguments/for_each)
@@ -137,4 +148,8 @@ Run the same TF commands as mentioned above in the terminal and check the VPC an
 
 13. [Terraform Documentation for google_compute_region_autoscaler](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_region_autoscaler)
     - Explore this documentation for configuring compute autoscalers in regional instances.
+
+14. [Google Cloud KMS Documentation](https://cloud.google.com/kms/docs/key-management-service)
+    - Refer to the official Google Cloud Key Management Service documentation for detailed information on managing cryptographic keys for resources.
+
    
